@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% load stock_filters %}
+
+{% block title %}Sorties Stock{% endblock %}
+{% block breadcrumb_parent %}Stock{% endblock %}
+{% block breadcrumb_current %}Sorties{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="page-title mb-1">
+            <i class="bi bi-box-arrow-up-right me-2"></i>Sorties Stock
+        </h1>
+        <p class="text-muted mb-0">
+            {{ stats.total }} sortie{{ stats.total|pluralize:"s" }} enregistrée{{ stats.total|pluralize:"s" }}
+        </p>
+    </div>
+    
+    <a href="{% url 'stock:sortie_nouveau' %}" class="btn btn-primary">
+        <i class="bi bi-plus-lg"></i> Nouvelle sortie
+    </a>
+</div>
+
+<!-- Messages -->
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    {% endfor %}
+{% endif %}
+
+<!-- Cartes statistiques -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0 h-100 text-center">
+            <div class="card-body">
+                <div class="fs-3 fw-bold text-primary">{{ stats.total }}</div>
+                <div class="text-muted small">Total sorties</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0 h-100 text-center">
+            <div class="card-body">
+                <div class="fs-3 fw-bold text-success">{{ stats.envoyes }}</div>
+                <div class="text-muted small">Envoyés OBR</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0 h-100 text-center">
+            <div class="card-body">
+                <div class="fs-3 fw-bold text-secondary">{{ stats.annulees }}</div>
+                <div class="text-muted small">Annulés</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtres -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body py-2">
+        <form method="get" class="row g-2 align-items-end flex-nowrap overflow-auto">
+            <div class="col" style="min-width: 260px; max-width: 320px;">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white border-end-0">
+                        <i class="bi bi-search text-muted"></i>
+                    </span>
+                    <input type="text" name="q" value="{{ q }}" 
+                           class="form-control form-control-sm border-start-0 ps-0" 
+                           placeholder="Produit, code sortie...">
+                </div>
+            </div>
+
+            <div class="col" style="min-width: 160px; max-width: 190px;">
+                <select name="type" class="form-select form-select-sm">
+                    <option value="">Tous les types</option>
+                    {% for val, label in types %}
+                        <option value="{{ val }}" {% if type_mvt == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col" style="min-width: 170px; max-width: 200px;">
+                <select name="statut" class="form-select form-select-sm">
+                    <option value="">Tous les statuts OBR</option>
+                    {% for val, label in statuts %}
+                        <option value="{{ val }}" {% if statut == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-auto d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm px-3">
+                    <i class="bi bi-funnel-fill"></i> Filtrer
+                </button>
+                {% if q or statut or type_mvt %}
+                    <a href="{% url 'stock:sorties' %}" class="btn btn-outline-secondary btn-sm px-2" title="Effacer les filtres">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tableau des Sorties -->
+<div class="card shadow-sm border-0">
+    {% if sorties %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Type</th>
+                        <th>Produit</th>
+                        <th>Code sortie</th>
+                        <th class="text-end">Quantité</th>
+                        <th class="text-end">Prix unitaire</th>
+                        <th class="text-end">Montant total</th>
+                        <th>Date</th>
+                        <th>Statut OBR</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in sorties %}
+                    <tr>
+                        <td>
+                            <span class="badge bg-danger-subtle text-danger">{{ s.get_type_sortie_display|default:s.type_sortie }}</span>
+                        </td>
+                        <td>
+                            <div class="fw-medium">{{ s.entree_stock.produit.designation }}</div>
+                            <small class="text-muted">{{ s.entree_stock.produit.code }}</small>
+                        </td>
+                        <td class="text-muted">{{ s.code|default:"—" }}</td>
+                        
+                        <!-- Quantité -->
+                        <td class="text-end fw-medium">
+                            {{ s.quantite|decimal3 }} {{ s.entree_stock.produit.unite|default:"—" }}
+                        </td>
+                        
+                        <!-- Prix unitaire -->
+                        <td class="text-end">
+                            {{ s.prix|decimal3 }} 
+                            <strong>{{ s.entree_stock.devise|default:"BIF" }}</strong>
+                        </td>
+                        
+                        <!-- Montant total -->
+                        <td class="text-end fw-semibold">
+                            {{ s.montant_total|decimal3 }} 
+                            <strong>{{ s.entree_stock.devise|default:"BIF" }}</strong>
+                        </td>
+                        
+                        <td class="text-muted small">{{ s.date_sortie|date:"d/m/Y" }}</td>
+                        <td>
+                            {% if s.statut_obr == 'ENVOYE' %}
+                                <span class="badge bg-success">Envoyé</span>
+                            {% elif s.statut_obr == 'ECHEC' %}
+                                <span class="badge bg-danger">Échec</span>
+                            {% elif s.statut_obr == 'EN_ATTENTE' %}
+                                <span class="badge bg-warning text-dark">En attente</span>
+                            {% else %}
+                                <span class="badge bg-secondary">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'stock:sortie_detail' s.pk %}" 
+                               class="btn btn-sm btn-outline-primary" title="Détail">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% include "stock/pagination.html" %}
+
+    {% else %}
+        <!-- Message vide (inchangé) -->
+        <div class="text-center py-5 my-5">
+            <i class="bi bi-box-arrow-up-right display-1 text-muted opacity-50 mb-3 d-block"></i>
+            <h5 class="text-muted mb-2">
+                {% if q or statut or type_mvt %}
+                    Aucun résultat trouvé
+                {% else %}
+                    Aucune sortie stock enregistrée
+                {% endif %}
+            </h5>
+            <p class="text-muted mb-4">
+                {% if q or statut or type_mvt %}
+                    Aucun résultat ne correspond à vos filtres.
+                {% else %}
+                    Commencez par enregistrer une nouvelle sortie.
+                {% endif %}
+            </p>
+            
+            {% if q or statut or type_mvt %}
+                <a href="{% url 'stock:sorties' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-x-lg"></i> Réinitialiser les filtres
+                </a>
+            {% else %}
+                <a href="{% url 'stock:sortie_nouveau' %}" class="btn btn-primary">
+                    <i class="bi bi-plus-lg"></i> Nouvelle sortie
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+
+{% endblock %}

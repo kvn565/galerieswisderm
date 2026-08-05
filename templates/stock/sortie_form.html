@@ -1,0 +1,235 @@
+{% extends 'base.html' %}
+{% block title %}{{ titre }}{% endblock %}
+{% block breadcrumb_parent %}Sorties Stock{% endblock %}
+{% block breadcrumb_current %}{{ titre }}{% endblock %}
+
+{% block content %}
+
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="page-title mb-1">
+            {% if sortie %}✏️ Modifier la sortie{% else %}➕ Nouvelle sortie stock{% endif %}
+        </h1>
+        <p class="text-muted mb-0">
+            {% if sortie %}
+                Modification de la sortie #{{ sortie.pk }}
+            {% else %}
+                Enregistrer un mouvement de sortie de stock
+            {% endif %}
+        </p>
+    </div>
+    <a href="{% url 'stock:sorties' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Retour
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4 p-lg-5">
+
+                <div class="d-flex align-items-center gap-3 mb-4 pb-4 border-bottom">
+                    <div class="bg-danger-subtle rounded-3 p-3">
+                        <i class="bi bi-box-arrow-up text-danger fs-3"></i>
+                    </div>
+                    <div>
+                        <h5 class="mb-1 fw-semibold">{{ titre }}</h5>
+                        <div class="text-muted small">
+                            Les champs marqués <span class="text-danger">*</span> sont obligatoires
+                        </div>
+                    </div>
+                </div>
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    <div class="row g-4">
+
+                        <!-- Type de sortie -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">Type de sortie <span class="text-danger">*</span></label>
+                            {{ form.type_sortie }}
+                            {{ form.type_sortie.errors }}
+                        </div>
+
+                        <!-- Code sortie -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">Code sortie</label>
+                            {{ form.code }}
+                            {{ form.code.errors }}
+                        </div>
+
+                        <!-- Date de sortie -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">Date de sortie <span class="text-danger">*</span></label>
+                            {{ form.date_sortie }}
+                            {{ form.date_sortie.errors }}
+                        </div>
+
+                        <!-- Produit en stock -->
+                        <div class="col-12">
+                            <label class="form-label fw-medium">Produit en stock <span class="text-danger">*</span></label>
+                            {{ form.entree_stock }}
+                            {{ form.entree_stock.errors }}
+                        </div>
+
+                        <!-- Info stock disponible -->
+                        <div class="col-12" id="bloc_stock_info" style="display:none;">
+                            <div class="alert alert-info py-3 mb-0">
+                                <strong>Stock disponible :</strong>
+                                <span id="stock_dispo_label" class="fw-bold ms-2">—</span>
+                            </div>
+                        </div>
+
+                        <!-- Quantité -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">Quantité à sortir <span class="text-danger">*</span></label>
+                            {{ form.quantite }}
+                            {{ form.quantite.errors }}
+                        </div>
+
+                        <!-- Prix unitaire -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">Prix unitaire (vente) <span class="text-danger">*</span></label>
+                            {{ form.prix }}
+                            {{ form.prix.errors }}
+                        </div>
+
+                        <!-- Commentaire -->
+                        <div class="col-12">
+                            <label class="form-label fw-medium">Motif / Commentaire</label>
+                            {{ form.commentaire }}
+                            {{ form.commentaire.errors }}
+                        </div>
+
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-3 mt-5 pt-4 border-top">
+                        <a href="{% url 'stock:sorties' %}" class="btn btn-outline-secondary px-4">
+                            <i class="bi bi-x-lg"></i> Annuler
+                        </a>
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="bi bi-check-lg"></i> {{ action }}
+                        </button>
+                    </div>
+                </form>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const selectEntree = document.getElementById('id_entree_stock');
+    const prixInput    = document.getElementById('id_prix');
+    const quantiteInput = document.getElementById('id_quantite');
+    const dateInput    = document.getElementById('id_date_sortie');
+    const blocInfo     = document.getElementById('bloc_stock_info');
+    const labelDispo   = document.getElementById('stock_dispo_label');
+
+    // ==================== DATE AUTOMATIQUE ====================
+    if (dateInput && !dateInput.value) {
+        const today = new Date().toISOString().slice(0, 10);
+        dateInput.value = today;
+    }
+
+    // ==================== TRONCATURE STRICTE À 3 DÉCIMALES (SANS ARRONDISSEMENT) ====================
+    function truncateToThreeDecimals(value) {
+        if (value === null || value === undefined || isNaN(value)) return '';
+        const num = parseFloat(value);
+        const str = num.toString();
+        
+        if (!str.includes('.')) return num.toFixed(3);
+        
+        const [integer, decimal] = str.split('.');
+        const truncatedDecimal = decimal.substring(0, 3);
+        return `${integer}.${truncatedDecimal.padEnd(3, '0')}`;
+    }
+
+    function applyTruncateOnBlur(input) {
+        if (!input) return;
+        
+        input.addEventListener('blur', function () {
+            if (this.value) {
+                this.value = truncateToThreeDecimals(this.value);
+            }
+        });
+
+        // Empêcher de taper plus de 3 décimales
+        input.addEventListener('input', function () {
+            if (this.value.includes('.')) {
+                let parts = this.value.split('.');
+                if (parts[1] && parts[1].length > 3) {
+                    this.value = parts[0] + '.' + parts[1].substring(0, 3);
+                }
+            }
+        });
+    }
+
+    // Appliquer sur les champs
+    if (quantiteInput) {
+        quantiteInput.step = "0.001";
+        applyTruncateOnBlur(quantiteInput);
+    }
+
+    if (prixInput) {
+        prixInput.step = "0.001";
+        applyTruncateOnBlur(prixInput);
+        prixInput.readOnly = true;
+        prixInput.style.backgroundColor = '#e9ecef';
+    }
+
+    // ==================== CHARGEMENT DES INFOS PRODUIT ====================
+    function chargerInfosProduit(entreeId) {
+        if (!entreeId) {
+            blocInfo.style.display = 'none';
+            if (prixInput) prixInput.value = '';
+            return;
+        }
+
+        fetch(`{% url 'stock:stock_disponible' %}?entree_id=${entreeId}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.ok) {
+                    blocInfo.style.display = 'block';
+                    // Affichage sans arrondissement
+                    labelDispo.textContent = `${truncateToThreeDecimals(data.dispo)} ${data.unite || ''}`;
+                } else {
+                    blocInfo.style.display = 'none';
+                }
+
+                if (data.prix && prixInput) {
+                    prixInput.value = truncateToThreeDecimals(data.prix);
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                blocInfo.style.display = 'none';
+            });
+    }
+
+    if (selectEntree) {
+        selectEntree.addEventListener('change', function () {
+            chargerInfosProduit(this.value);
+        });
+
+        if (selectEntree.value) {
+            chargerInfosProduit(selectEntree.value);
+        }
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends 'superadmin/base_superadmin.html' %}
+{% block title %}Configuration Société — {{ app_config.app_name }}{% endblock %}
+{% block nav_societe_gestion %}active{% endblock %}
+
+{% block page_title %}Configuration de la société{% endblock %}
+
+{% block content %}
+
+<div class="card shadow-sm">
+    <div class="card-header d-flex justify-content-between align-items-center bg-white">
+        <div>
+            <h5 class="mb-0">Société</h5>
+            <small class="text-muted">{{ paginator.count }} société enregistrée (single-tenant)</small>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Société</th>
+                        <th>NIF</th>
+                        <th>Gérant</th>
+                        <th>Email</th>
+                        <th>N° Départ Factures</th>
+                        <th>OBR</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for soc in societes %}
+                    <tr>
+                        <td>
+                            <strong>{{ soc.nom }}</strong>
+                        </td>
+                        <td>
+                            <code>{{ soc.nif|default:"—" }}</code>
+                        </td>
+                        <td>{{ soc.nom_complet_gerant|default:"—" }}</td>
+                        <td>{{ soc.email_societe|default:"—" }}</td>
+                        <td>{{ soc.numero_depart|default:"—" }}</td>
+                        <td>
+                            {% if soc.obr_actif %}
+                                <span class="badge bg-success">✅ Activé</span>
+                            {% else %}
+                                <span class="badge bg-secondary">⭕ Désactivé</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'superadmin:societe_gestion_modifier' soc.pk %}" 
+                               class="btn btn-sm btn-primary">
+                                <i class="bi bi-pencil-square"></i> Modifier
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <i class="bi bi-building fs-4 d-block mb-2"></i>
+                            Aucune société enregistrée. Lancez la commande de seed.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ====================== PAGINATION ====================== -->
+    {% if paginator.num_pages > 1 %}
+    <div class="card-footer bg-white py-3">
+        <nav aria-label="Pagination">
+            <ul class="pagination justify-content-center mb-0">
+                
+                <!-- Bouton Précédent -->
+                {% if societes.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ societes.previous_page_number }}" aria-label="Previous">
+                        <i class="bi bi-chevron-left"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="bi bi-chevron-left"></i></span>
+                </li>
+                {% endif %}
+
+                <!-- Numéros de pages -->
+                {% for num in paginator.page_range %}
+                    {% if num == societes.number %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% elif num > societes.number|add:'-3' and num < societes.number|add:'3' %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+
+                <!-- Bouton Suivant -->
+                {% if societes.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ societes.next_page_number }}" aria-label="Next">
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="bi bi-chevron-right"></i></span>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+{% load stock_filters %}   <!-- ← Ajout unique et obligatoire -->
+
+{% block title %}Détail entrée stock{% endblock %}
+{% block breadcrumb_parent %}Entrées Stock{% endblock %}
+{% block breadcrumb_current %}Détail #{{ entree.pk }}{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="page-title mb-1">
+            <i class="bi bi-box-arrow-in-down me-2"></i>Entrée stock #{{ entree.pk }}
+        </h1>
+        <p class="text-muted mb-0">
+            {{ entree.get_type_entree_display }} — {{ entree.date_entree|date:"d/m/Y" }}
+        </p>
+    </div>
+    
+    <div class="d-flex gap-2">
+        <a href="{% url 'stock:entrees' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Retour à la liste
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Colonne gauche - Informations -->
+    <div class="col-12 col-lg-7">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4 p-lg-5">
+                <h5 class="mb-4 pb-3 border-bottom fw-semibold">
+                    <i class="bi bi-info-circle me-2 text-primary"></i>Informations générales
+                </h5>
+                
+                <table class="table table-borderless mb-0">
+                    <tr>
+                        <td class="text-muted py-3" style="width: 40%;">Type d'entrée</td>
+                        <td class="fw-medium py-3">
+                            <span class="badge bg-info-subtle text-info">{{ entree.get_type_entree_display }}</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted py-3">Produit</td>
+                        <td class="fw-medium py-3">{{ entree.produit.designation }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted py-3">Code produit</td>
+                        <td class="py-3"><code>{{ entree.produit.code }}</code></td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted py-3">Fournisseur</td>
+                        <td class="py-3">{{ entree.fournisseur.nom|default:"—" }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted py-3">Devise</td>
+                        <td class="py-3 fw-medium">{{ entree.devise }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted py-3">N° Réquisition</td>
+                        <td class="py-3">{{ entree.numero_ref|default:"—" }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted py-3">Date d'entrée</td>
+                        <td class="py-3">{{ entree.date_entree|date:"d/m/Y" }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted py-3">Statut OBR</td>
+                        <td class="py-3">
+                            {% if entree.statut_obr == 'ENVOYE' %}
+                                <span class="badge bg-success">Envoyé</span>
+                            {% elif entree.statut_obr == 'ECHEC' %}
+                                <span class="badge bg-danger">Échec</span>
+                            {% elif entree.statut_obr == 'EN_ATTENTE' %}
+                                <span class="badge bg-warning text-dark">En attente</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Non concerné</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% if entree.message_obr %}
+                    <tr>
+                        <td class="text-muted py-3">Message OBR</td>
+                        <td class="py-3 text-muted small">{{ entree.message_obr }}</td>
+                    </tr>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Colonne droite - Quantités & Prix -->
+    <div class="col-12 col-lg-5">
+        <!-- Quantités & Prix -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body p-4 p-lg-5">
+                <h5 class="mb-4 pb-3 border-bottom fw-semibold">
+                    <i class="bi bi-currency-exchange me-2 text-primary"></i>Quantités & Prix
+                </h5>
+                
+                <div class="d-flex flex-column gap-3">
+                    <div class="bg-light rounded-3 p-4 text-center">
+                        <div class="fs-2 fw-bold text-primary">{{ entree.quantite|decimal3 }}</div>
+                        <div class="text-muted small">{{ entree.produit.unite }}</div>
+                        <div class="mt-1 text-muted">Quantité entrée</div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center bg-white border rounded-3 p-3">
+                        <span class="text-muted">Prix de revient</span>
+                        <span class="fw-semibold">{{ entree.prix_revient|decimal3 }} {{ entree.devise }}</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center bg-white border rounded-3 p-3">
+                        <span class="text-muted">Prix de vente actuel</span>
+                        <span class="fw-semibold text-success">{{ entree.prix_vente_actuel|decimal3 }} {{ entree.devise }}</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center border border-warning rounded-3 p-3 bg-warning-subtle">
+                        <span class="fw-medium text-warning-emphasis">Montant total</span>
+                        <span class="fw-bold text-warning-emphasis fs-5">
+                            {{ entree.montant_total|decimal3 }} {{ entree.devise }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stock disponible -->
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4 p-lg-5">
+                <h5 class="mb-4 pb-3 border-bottom fw-semibold">
+                    <i class="bi bi-box-seam me-2 text-primary"></i>Stock disponible
+                </h5>
+                
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="text-muted">Total entré</span>
+                    <span class="fw-semibold">{{ entree.quantite|decimal3 }} {{ entree.produit.unite }}</span>
+                </div>
+                
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="text-muted">Total sorti</span>
+                    <span class="fw-semibold text-danger">- {{ entree.quantite_sortie|decimal3 }} {{ entree.produit.unite }}</span>
+                </div>
+                
+                <div class="border-top pt-3 mt-2 d-flex justify-content-between align-items-center fs-5">
+                    <span class="fw-bold">Disponible actuellement</span>
+                    <span class="fw-bold {% if entree.quantite_disponible > 0 %}text-success{% else %}text-danger{% endif %}">
+                        {{ entree.quantite_disponible|decimal3 }} {{ entree.produit.unite }}
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

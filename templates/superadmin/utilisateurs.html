@@ -1,0 +1,515 @@
+{% extends 'superadmin/base_superadmin.html' %}
+{% block title %}Utilisateurs — Administration{% endblock %}
+{% block page_title %}Utilisateurs{% endblock %}
+{% block page_subtitle %}<p style="color:#8a9aaa;font-size:0.82rem;margin:2px 0 0;">Tous les comptes du système</p>{% endblock %}
+{% block breadcrumb %}<span class="sep">›</span> Utilisateurs{% endblock %}
+{% block nav_utilisateurs %}active{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+    {# ── Stats ── #}
+    {% if stats %}
+    <div class="col-12">
+        <div class="row g-3">
+            <div class="col-sm-4 col-lg-3">
+                <div class="stat-card">
+                    <div class="stat-icon blue"><i class="bi bi-people"></i></div>
+                    <div>
+                        <div class="stat-value">{{ stats.total }}</div>
+                        <div class="stat-label">Total utilisateurs</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-4 col-lg-3">
+                <div class="stat-card">
+                    <div class="stat-icon green"><i class="bi bi-person-check"></i></div>
+                    <div>
+                        <div class="stat-value">{{ stats.actifs }}</div>
+                        <div class="stat-label">Actifs</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-4 col-lg-3">
+                <div class="stat-card">
+                    <div class="stat-icon gold"><i class="bi bi-person-badge"></i></div>
+                    <div>
+                        <div class="stat-value">{{ stats.directeurs|default:0 }}</div>
+                        <div class="stat-label">Directeurs (contribuables)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {# ── Filtres ── #}
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body py-3">
+                <form method="get" class="d-flex flex-wrap gap-3 align-items-end">
+                    <div style="flex:1;min-width:200px;">
+                        <label class="form-label mb-1">Recherche</label>
+                        <input type="text" name="q" value="{{ q }}" class="form-control"
+                               placeholder="Nom, username..." style="height:38px;">
+                    </div>
+                    <div style="min-width:180px;">
+                        <label class="form-label mb-1">Poste</label>
+                        <select name="poste" class="form-select" style="height:38px;">
+                            <option value="">Tous les postes</option>
+                            {% for code, label in types_poste %}
+                            <option value="{{ code }}" {% if poste == code %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div style="min-width:140px;">
+                        <label class="form-label mb-1">Statut</label>
+                        <select name="statut" class="form-select" style="height:38px;">
+                            <option value="">Tous</option>
+                            <option value="actif"    {% if statut == 'actif' %}selected{% endif %}>Actif</option>
+                            <option value="inactif"  {% if statut == 'inactif' %}selected{% endif %}>Inactif</option>
+                        </select>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary" style="height:38px;">
+                            <i class="bi bi-search me-1"></i>Filtrer
+                        </button>
+                        {% if q or poste or statut %}
+                        <a href="{% url 'superadmin:utilisateurs' %}" class="btn btn-outline-secondary" style="height:38px;">
+                            Réinitialiser
+                        </a>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {# ── Tableau des utilisateurs ── #}
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-people me-2" style="color:var(--or);"></i>
+                    {{ utilisateurs.paginator.count }} utilisateur{{ utilisateurs.paginator.count|pluralize }}
+                    {% if utilisateurs.paginator.num_pages > 1 %}
+                    — Page {{ utilisateurs.number }} / {{ utilisateurs.paginator.num_pages }}
+                    {% endif %}
+                </span>
+                <button type="button" class="btn btn-accent" data-bs-toggle="modal" data-bs-target="#createUserModal">
+                    <i class="bi bi-person-plus me-1"></i> Créer un compte
+                </button>
+            </div>
+
+            <div class="card-body p-0">
+                {% if utilisateurs %}
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Utilisateur</th>
+                                <th>Société</th>
+                                <th>Poste</th>
+                                <th>Email</th>
+                                <th>Statut</th>
+                                <th>Inscription</th>
+                                <th>Dernière connexion</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for u in utilisateurs %}
+                            <tr>
+                                <td>
+                                    <div style="display:flex;align-items:center;gap:10px;">
+                                        <div style="width:32px;height:32px;border-radius:50%;background:var(--or);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.75rem;color:var(--bleu);flex-shrink:0;">
+                                            {{ u.initiales }}
+                                        </div>
+                                        <div>
+                                            <div style="font-weight:500;font-size:0.87rem;color:var(--bleu);">{{ u.nom_complet }}</div>
+                                            <div style="font-size:0.75rem;color:#8a9aaa;">@{{ u.username }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if u.societe %}
+                                        <span style="font-size:0.85rem;color:var(--bleu);">
+                                            {{ u.societe.nom|truncatechars:18 }}
+                                        </span>
+                                    {% else %}
+                                        <span class="text-muted">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span style="font-size:0.82rem;{% if u.type_poste == 'DIRECTEUR' %}color:#0d3c8a;font-weight:600;{% else %}color:#5a6a7a;{% endif %}">
+                                        {{ u.get_type_poste_display }}
+                                    </span>
+                                </td>
+                                <td style="font-size:0.82rem;color:#5a6a7a;">{{ u.email|default:"—" }}</td>
+                                <td>
+                                    {% if u.actif %}
+                                        <span class="badge-active">Actif</span>
+                                    {% else %}
+                                        <span class="badge-inactive">Inactif</span>
+                                    {% endif %}
+                                </td>
+                                <td style="font-size:0.78rem;color:#8a9aaa;">{{ u.date_creation|date:"d/m/Y" }}</td>
+                                <td style="font-size:0.78rem;color:#8a9aaa;">
+                                    {% if u.derniere_connexion %}
+                                        {{ u.derniere_connexion|date:"d/m/Y H:i" }}
+                                    {% else %}
+                                        <span class="text-muted">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-warning"
+                                            data-bs-toggle="modal" data-bs-target="#mdpModal"
+                                            data-user-id="{{ u.pk }}"
+                                            data-user-nom="{{ u.nom_complet }}"
+                                            title="Réinitialiser le mot de passe">
+                                        <i class="bi bi-key"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-5 text-center" style="color:#8a9aaa;">
+                    <i class="bi bi-people fs-1 d-block mb-3" style="opacity:0.3;"></i>
+                    <p>Aucun utilisateur trouvé.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            {# ====================== PAGINATION ====================== #}
+            {% if utilisateurs.paginator.num_pages > 1 %}
+            <div class="card-footer bg-white py-3">
+                <nav aria-label="Pagination des utilisateurs">
+                    <ul class="pagination justify-content-center mb-0">
+                        <!-- Précédent -->
+                        {% if utilisateurs.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ utilisateurs.previous_page_number }}{% if q %}&q={{ q }}{% endif %}{% if poste %}&poste={{ poste }}{% endif %}{% if statut %}&statut={{ statut }}{% endif %}">
+                                <i class="bi bi-chevron-left"></i>
+                            </a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-left"></i></span></li>
+                        {% endif %}
+
+                        <!-- Numéros de pages -->
+                        {% for num in utilisateurs.paginator.page_range %}
+                            {% if num == utilisateurs.number %}
+                            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                            {% elif num > utilisateurs.number|add:'-3' and num < utilisateurs.number|add:'3' %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ num }}{% if q %}&q={{ q }}{% endif %}{% if poste %}&poste={{ poste }}{% endif %}{% if statut %}&statut={{ statut }}{% endif %}">{{ num }}</a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+
+                        <!-- Suivant -->
+                        {% if utilisateurs.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ utilisateurs.next_page_number }}{% if q %}&q={{ q }}{% endif %}{% if poste %}&poste={{ poste }}{% endif %}{% if statut %}&statut={{ statut }}{% endif %}">
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-right"></i></span></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+
+{# ── Modal Réinitialisation Mot de Passe ── #}
+<div class="modal fade" id="mdpModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-key me-2"></i>Réinitialiser le mot de passe</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="mdpForm" method="post">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p id="mdpUserLabel" class="text-muted mb-3"></p>
+                    <div class="mb-3">
+                        <label class="form-label">Nouveau mot de passe</label>
+                        <input type="password" name="nouveau_mot_de_passe" id="mdpNew" class="form-control" minlength="8" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Confirmer le mot de passe</label>
+                        <input type="password" name="confirmer_mot_de_passe" id="mdpConfirm" class="form-control" required>
+                    </div>
+                    <div id="mdpError" class="alert alert-danger d-none"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-warning" id="mdpSubmit">
+                        <i class="bi bi-check-lg me-1"></i>Réinitialiser
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let currentUserId = null;
+
+    const modal = document.getElementById('mdpModal');
+    modal.addEventListener('show.bs.modal', function(event) {
+        const btn = event.relatedTarget;
+        currentUserId = btn.dataset.userId;
+        document.getElementById('mdpUserLabel').textContent =
+            'Réinitialisation du mot de passe pour : ' + btn.dataset.userNom;
+        document.getElementById('mdpNew').value = '';
+        document.getElementById('mdpConfirm').value = '';
+        document.getElementById('mdpError').classList.add('d-none');
+    });
+
+    document.getElementById('mdpForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const submitBtn = document.getElementById('mdpSubmit');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>En cours...';
+
+        fetch('{% url "superadmin:user_mdp" 0 %}'.replace('/0/', '/' + currentUserId + '/'), {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            },
+            body: new URLSearchParams(new FormData(this))
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                const mdpEl = bootstrap.Modal.getInstance(modal);
+                mdpEl.hide();
+                const toast = document.createElement('div');
+                toast.className = 'position-fixed bottom-0 end-0 p-3';
+                toast.style.zIndex = '9999';
+                toast.innerHTML = '<div class="toast show align-items-center text-bg-success border-0"><div class="d-flex"><div class="toast-body"><i class="bi bi-check-circle me-2"></i>' + data.message + '</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div></div>';
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 4000);
+            } else {
+                const errDiv = document.getElementById('mdpError');
+                errDiv.textContent = data.errors ? Object.values(data.errors).join(', ') : (data.error || 'Erreur inconnue');
+                errDiv.classList.remove('d-none');
+            }
+        })
+        .catch(err => {
+            document.getElementById('mdpError').textContent = 'Erreur réseau : ' + err.message;
+            document.getElementById('mdpError').classList.remove('d-none');
+        })
+        .finally(() => {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Réinitialiser';
+        });
+    });
+});
+</script>
+{# ── Modal Création de Compte ── #}
+<div class="modal fade" id="createUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-person-plus me-2" style="color:var(--or);"></i>Créer un compte</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="createUserForm" method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div id="createError" class="alert alert-danger d-none"></div>
+
+                    <h6 style="font-weight:700;color:var(--bleu,var(--primary));font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #f1f5f9;padding-bottom:8px;">Identité</h6>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Nom *</label>
+                            <input type="text" name="nom" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Post-nom *</label>
+                            <input type="text" name="postnom" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Prénom *</label>
+                            <input type="text" name="prenom" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Nom d'utilisateur *</label>
+                            <input type="text" name="username" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Email</label>
+                            <input type="email" name="email" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Poste</label>
+                            <select name="type_poste" class="form-select">
+                                {% for code, label in types_poste %}
+                                <option value="{{ code }}" {% if code == 'VENDEUR' %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <label class="form-label mb-1">Photo de profil</label>
+                        <input type="file" name="photo" class="form-control" accept="image/*">
+                    </div>
+
+                    <h6 style="font-weight:700;color:var(--bleu,var(--primary));font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-top:20px;">Compte</h6>
+                    <div class="d-flex flex-wrap gap-4">
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" id="crt_superuser" name="is_superuser">
+                            <label class="form-check-label" for="crt_superuser">Super administrateur</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" id="crt_actif" name="actif" checked>
+                            <label class="form-check-label" for="crt_actif">Compte actif</label>
+                        </div>
+                    </div>
+
+                    <h6 style="font-weight:700;color:var(--bleu,var(--primary));font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-top:20px;">Droits — Stock</h6>
+                    <div class="row">
+                        <div class="col-sm-6">
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" id="crt_dsc" name="droit_stock_categorie">
+                                <label class="form-check-label" for="crt_dsc">Catégories</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" id="crt_dsp" name="droit_stock_produit">
+                                <label class="form-check-label" for="crt_dsp">Produits</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" id="crt_dsf" name="droit_stock_fournisseur">
+                                <label class="form-check-label" for="crt_dsf">Fournisseurs</label>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" id="crt_dse" name="droit_stock_entree">
+                                <label class="form-check-label" for="crt_dse">Entrées stock</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" id="crt_dss" name="droit_stock_sortie">
+                                <label class="form-check-label" for="crt_dss">Sorties stock</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 style="font-weight:700;color:var(--bleu,var(--primary));font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-top:20px;">Droits — Facturation</h6>
+                    <div class="d-flex flex-wrap gap-4">
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" id="crt_dfpnb" name="droit_facture_pnb">
+                            <label class="form-check-label" for="crt_dfpnb">Factures PNB</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" id="crt_dffdnb" name="droit_facture_fdnb">
+                            <label class="form-check-label" for="crt_dffdnb">Factures FDNB</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" id="crt_dfp" name="droit_facture_particulier">
+                            <label class="form-check-label" for="crt_dfp">Factures Particuliers</label>
+                        </div>
+                    </div>
+
+                    <h6 style="font-weight:700;color:var(--bleu,var(--primary));font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-top:20px;">Autres droits</h6>
+                    <div class="d-flex flex-wrap gap-4">
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" id="crt_ddev" name="droit_devis">
+                            <label class="form-check-label" for="crt_ddev">Devis</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" id="crt_drap" name="droit_rapports" checked>
+                            <label class="form-check-label" for="crt_drap">Rapports</label>
+                        </div>
+                    </div>
+
+                    <h6 style="font-weight:700;color:var(--bleu,var(--primary));font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-top:20px;">Mot de passe</h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label mb-1">Mot de passe *</label>
+                            <input type="password" name="password1" class="form-control" minlength="8" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label mb-1">Confirmer le mot de passe *</label>
+                            <input type="password" name="password2" class="form-control" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-warning" id="createSubmit">
+                        <i class="bi bi-check-lg me-1"></i>Créer le compte
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const modal = document.getElementById('createUserModal');
+    const form = document.getElementById('createUserForm');
+    const errorDiv = document.getElementById('createError');
+    const submitBtn = document.getElementById('createSubmit');
+
+    modal.addEventListener('show.bs.modal', function() {
+        form.reset();
+        errorDiv.classList.add('d-none');
+    });
+
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Création...';
+        errorDiv.classList.add('d-none');
+
+        fetch('{% url "superadmin:user_creer" %}', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            },
+            body: new FormData(form)
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                const mdpEl = bootstrap.Modal.getInstance(modal);
+                mdpEl.hide();
+                const toast = document.createElement('div');
+                toast.className = 'position-fixed bottom-0 end-0 p-3';
+                toast.style.zIndex = '9999';
+                toast.innerHTML = '<div class="toast show align-items-center text-bg-success border-0"><div class="d-flex"><div class="toast-body"><i class="bi bi-check-circle me-2"></i>' + data.message + '</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div></div>';
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 4000);
+                setTimeout(() => window.location.reload(), 800);
+            } else {
+                errorDiv.textContent = data.errors ? Object.values(data.errors).join(', ') : (data.error || 'Erreur inconnue');
+                errorDiv.classList.remove('d-none');
+            }
+        })
+        .catch(err => {
+            errorDiv.textContent = 'Erreur réseau : ' + err.message;
+            errorDiv.classList.remove('d-none');
+        })
+        .finally(() => {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Créer le compte';
+        });
+    });
+});
+</script>
+{% endblock %}

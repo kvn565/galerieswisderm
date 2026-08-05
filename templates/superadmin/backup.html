@@ -1,0 +1,86 @@
+{% extends 'superadmin/base_superadmin.html' %}
+{% block title %}Sauvegardes — Administration{% endblock %}
+{% block page_title %}Sauvegardes{% endblock %}
+{% block page_subtitle %}
+<p style="color:#8a9aaa;font-size:0.82rem;margin:2px 0 0;">
+    Créez et téléchargez des sauvegardes de l'ensemble des données du système.
+</p>
+{% endblock %}
+{% block breadcrumb %}<span class="sep">›</span> Sauvegardes{% endblock %}
+{% block nav_backup %}active{% endblock %}
+
+{% block content %}
+
+<div class="row g-4">
+
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-cloud-arrow-down me-2" style="color:var(--accent);"></i>Sauvegardes récentes</span>
+                <form method="post" action="{% url 'superadmin:backup_creer' %}" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-accent">
+                        <i class="bi bi-plus-lg me-1"></i> Créer une sauvegarde
+                    </button>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Effectuée par</th>
+                            <th>Taille</th>
+                            <th>Statut</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in backups %}
+                        <tr>
+                            <td>{{ b.date_backup|date:"d/m/Y H:i" }}</td>
+                            <td>{{ b.get_type_backup_display }}</td>
+                            <td>{{ b.effectue_par.nom_complet|default:"—" }}</td>
+                            <td>{{ b.taille_lisible }}</td>
+                            <td>
+                                {% if b.succes %}
+                                <span class="badge bg-success">Succès</span>
+                                {% else %}
+                                <span class="badge bg-danger">Échec</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if b.succes and b.fichier %}
+                                <a href="{% url 'superadmin:backup_telecharger' b.pk %}"
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-download"></i> Télécharger
+                                </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="bi bi-cloud-slash fs-4 d-block mb-2"></i>
+                                Aucune sauvegarde pour le moment. Cliquez sur « Créer une sauvegarde ».
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {% if b.message %}
+    <div class="col-12">
+        <div class="alert alert-{% if b.succes %}success{% else %}danger{% endif %}">
+            <i class="bi bi-info-circle me-2"></i>{{ b.message }}
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+{% endblock %}

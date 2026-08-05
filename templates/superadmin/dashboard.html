@@ -1,0 +1,248 @@
+{% extends "superadmin/base_superadmin.html" %}
+{% block title %}Dashboard — Administration{% endblock %}
+{% block page_title %}Tableau de bord{% endblock %}
+{% block page_subtitle %}
+    <p style="color:#8a9aaa;font-size:0.82rem;margin:2px 0 0;">Gestion du système — {{ app_config.app_name }}</p>
+    {% if mode_actif %}
+    <div class="mt-2">
+        {% if mode_actif == 'PRODUCTION' %}
+        <span class="badge bg-danger">Mode PRODUCTION</span>
+        {% elif mode_actif == 'TEST' %}
+        <span class="badge bg-primary">Mode TEST</span>
+        {% else %}
+        <span class="badge bg-secondary">Mode HORS LIGNE (API désactivée)</span>
+        {% endif %}
+        <span class="text-muted" style="font-size:0.75rem;">Données affichées : {{ mode_actif_label }}</span>
+    </div>
+    {% endif %}
+{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+
+{% block content %}
+
+<div class="row g-4">
+
+    {# ==================== STATISTIQUES ==================== #}
+    {% if societe %}
+    <div class="col-sm-6 col-xl-3">
+        <a href="{% url 'superadmin:societe_gestion_liste' %}" class="card-link">
+            <div class="stat-card stat-card-link">
+                <div class="stat-icon blue"><i class="bi bi-building"></i></div>
+                <div>
+                    <div class="stat-value">{{ societe.nom|truncatechars:16 }}</div>
+                    <div class="stat-label">Société active</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+
+    <div class="col-sm-6 col-xl-3">
+        <a href="{% url 'superadmin:utilisateurs' %}" class="card-link">
+            <div class="stat-card stat-card-link">
+                <div class="stat-icon purple"><i class="bi bi-people"></i></div>
+                <div>
+                    <div class="stat-value">{{ stats.total_utilisateurs }}</div>
+                    <div class="stat-label">Utilisateurs</div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <a href="{% url 'facturer:liste' %}" class="card-link">
+            <div class="stat-card stat-card-link">
+                <div class="stat-icon blue"><i class="bi bi-receipt"></i></div>
+                <div>
+                    <div class="stat-value">{{ stats.total_factures }}</div>
+                    <div class="stat-label">Factures totales</div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <a href="{% url 'facturer:liste' %}" class="card-link">
+            <div class="stat-card stat-card-link">
+                <div class="stat-icon green"><i class="bi bi-check-circle"></i></div>
+                <div>
+                    <div class="stat-value">{{ stats.factures_obr }}</div>
+                    <div class="stat-label">Factures envoyées OBR</div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <a href="{% url 'facturer:liste' %}" class="card-link">
+            <div class="stat-card stat-card-link">
+                <div class="stat-icon warning"><i class="bi bi-hourglass-split"></i></div>
+                <div>
+                    <div class="stat-value">{{ stats.factures_attente }}</div>
+                    <div class="stat-label">En attente OBR</div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <a href="{% url 'facturer:liste' %}" class="card-link">
+            <div class="stat-card stat-card-link">
+                <div class="stat-icon danger"><i class="bi bi-x-circle"></i></div>
+                <div>
+                    <div class="stat-value">{{ stats.factures_erreur }}</div>
+                    <div class="stat-label">Erreurs OBR</div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-icon success"><i class="bi bi-graph-up-arrow"></i></div>
+            <div>
+                <div class="stat-value">{{ stats.ca_mois|floatformat:0 }} BIF</div>
+                <div class="stat-label">CA du mois (OBR)</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-icon accent"><i class="bi bi-cash-stack"></i></div>
+            <div>
+                <div class="stat-value">{{ stats.ca_total|floatformat:0 }} BIF</div>
+                <div class="stat-label">CA total (OBR)</div>
+            </div>
+        </div>
+    </div>
+
+    {# ==================== DERNIÈRES FACTURES ==================== #}
+    <div class="col-12 mt-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-clock-history me-2" style="color:var(--accent);"></i>Dernières factures</span>
+                <a href="{% url 'facturer:liste' %}" style="font-size:0.82rem;color:var(--accent);text-decoration:none;">Voir tout →</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>N° Facture</th>
+                            <th>Client</th>
+                            <th>Total TTC</th>
+                            <th>Statut OBR</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for f in dernieres_factures %}
+                        <tr>
+                            <td style="font-weight:600;">{{ f.numero }}</td>
+                            <td>{{ f.client.nom|default:"—" }}</td>
+                            <td>{{ f.total_ttc|floatformat:0 }} BIF</td>
+                            <td>
+                                {% if f.statut_obr == 'ENVOYE' %}
+                                <span class="badge bg-success">Envoyée</span>
+                                {% elif f.statut_obr == 'EN_ATTENTE' %}
+                                <span class="badge bg-warning">En attente</span>
+                                {% elif f.statut_obr == 'ECHEC' %}
+                                <span class="badge bg-danger">Échec</span>
+                                {% else %}
+                                <span class="badge bg-secondary">{{ f.statut_obr }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ f.date_facture|date:"d/m/Y" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">Aucune facture enregistrée</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ==================== GRAPHIQUE ==================== -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-graph-up me-2 text-primary"></i>
+                    Évolution du Chiffre d'Affaires (30 derniers jours)
+                </h5>
+            </div>
+            <div class="card-body p-3">
+                {% if ca_data and labels %}
+                    <canvas id="caChart" height="140"></canvas>
+                {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-bar-chart fs-1 mb-3 d-block"></i>
+                        Aucune donnée disponible pour le moment
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .card-link { text-decoration: none; display: block; height: 100%; }
+    .stat-card-link { transition: all 0.25s ease; cursor: pointer; height: 100%; }
+    .stat-card-link:hover { transform: translateY(-4px); box-shadow: 0 10px 30px rgba(15,42,74,0.15) !important; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const canvas = document.getElementById('caChart');
+    if (!canvas) return;
+
+    new Chart(canvas, {
+        type: 'line',
+        data: {
+            labels: {{ labels|safe }},
+            datasets: [{
+                label: 'Chiffre d\'Affaires (BIF)',
+                data: {{ ca_data|safe }},
+                borderColor: '#0d3c8a',
+                backgroundColor: 'rgba(13, 60, 138, 0.1)',
+                borderWidth: 3,
+                tension: 0.35,
+                fill: true,
+                pointRadius: 4,
+                pointHoverRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: true, position: 'top' },
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => ctx.raw.toLocaleString('fr-BI') + ' BIF'
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { callback: (v) => (v / 1000000).toFixed(1) + 'M' }
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}
