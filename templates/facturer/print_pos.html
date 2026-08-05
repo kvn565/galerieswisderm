@@ -1,0 +1,174 @@
+{% load facture_extras %}
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Ticket {{ facture.numero }}</title>
+    <style>
+        @page {
+            size: 80mm auto;
+            margin: 3mm 2.5mm 4mm 2.5mm;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Courier New', monospace;
+            font-size: 8.1pt;
+            color: #000;
+            line-height: 1.16;   /* Serré */
+            width: 74mm;
+        }
+
+        .center { text-align: center; }
+        .separateur { border-top: 1px dashed #000; margin: 4px 0; }
+        .double-sep { border-top: 2px solid #000; margin: 6px 0; }
+
+        .entreprise-nom { 
+            font-size: 10.8pt; 
+            font-weight: 800; 
+            text-align: center; 
+            margin: 3px 0;
+        }
+
+        table.info-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 7.9pt;
+        }
+        table.info-table caption {
+            font-weight: 800;
+            text-align: left;
+            margin: 5px 0 3px 0;
+        }
+        table.info-table td {
+            padding: 1px 2px;
+            vertical-align: top;
+        }
+        .lbl { 
+            font-weight: 600; 
+            width: 48%; 
+        }
+
+        .item-block {
+            margin: 7px 0;
+            padding-bottom: 5px;
+            border-bottom: 1px dashed #999;
+        }
+    </style>
+</head>
+<body>
+
+<div class="ticket">
+
+    {% if societe.facture_logo %}
+    <div class="center" style="margin-bottom:4px;">
+        <img src="{{ societe.facture_logo.url }}" style="max-width:68mm; max-height:16mm;">
+    </div>
+    {% endif %}
+
+    <div class="entreprise-nom">{{ societe.nom|upper }}</div>
+
+    <div class="center" style="font-size:9.8pt; font-weight:800; margin:4px 0 2px 0;">
+        {{ facture.get_type_facture_display }} N° {{ facture.numero }}
+    </div>
+
+    <div class="center" style="font-size:8pt;">
+        {{ facture.date_facture|date:"d/m/Y" }} &nbsp; {{ facture.heure_facture|time:"H:i" }}
+    </div>
+
+    <div class="separateur"></div>
+
+    <!-- === TOUTES LES INFORMATIONS DU VENDEUR (COMPLETES) === -->
+    <table class="info-table">
+        <caption>A. IDENTIFICATEUR DU VENDEUR</caption>
+        <tr><td class="lbl">Nom / Raison sociale</td><td>: {{ societe.nom|default:"—" }}</td></tr>
+        <tr><td class="lbl">NIF</td><td>: {{ societe.nif|default:"—" }}</td></tr>
+        <tr><td class="lbl">Registre de commerce</td><td>: {{ societe.registre|default:"—" }}</td></tr>
+        <tr><td class="lbl">Téléphone</td><td>: {{ societe.telephone|default:"—" }}</td></tr>
+        <tr><td class="lbl">Email</td><td>: {{ societe.email_societe|default:"—" }}</td></tr>
+        <tr><td class="lbl">Province</td><td>: {{ societe.province|default:"—" }}</td></tr>
+        <tr><td class="lbl">Commune</td><td>: {{ societe.commune|default:"—" }}</td></tr>
+        <tr><td class="lbl">Quartier</td><td>: {{ societe.quartier|default:"—" }}</td></tr>
+        <tr><td class="lbl">Avenue</td><td>: {{ societe.avenue|default:"—" }}</td></tr>
+        <tr><td class="lbl">N°</td><td>: {{ societe.numero|default:"—" }}</td></tr>
+        <tr><td class="lbl">Assujetti à la TVA</td><td>: {% if societe.assujeti_tva %}Oui{% else %}Non{% endif %}</td></tr>
+        <tr><td class="lbl">Centre fiscal</td><td>: {{ societe.centre_fiscale|default:"—" }}</td></tr>
+        <tr><td class="lbl">Forme juridique</td><td>: {{ societe.forme|default:"—" }}</td></tr>
+        <tr><td class="lbl">Secteur d'activité</td><td>: {{ societe.secteur|default:"—" }}</td></tr>
+    </table>
+
+    <div class="separateur"></div>
+
+    <!-- Client -->
+    <table class="info-table">
+        <caption>B. IDENTIFICATEUR DU CLIENT</caption>
+        <tr><td class="lbl">Nom du client</td><td>: {{ facture.client.nom|default:"Client divers" }}</td></tr>
+        <tr><td class="lbl">NIF</td><td>: {{ facture.client.nif|default:"—" }}</td></tr>
+        <tr><td class="lbl">Résident à</td><td>: {{ facture.client.adresse|default:facture.client.adresse_complete|default:"—" }}</td></tr>
+        <tr><td class="lbl">Assujetti à la TVA</td><td>: {% if facture.client.assujeti_tva %}Oui{% else %}Non{% endif %}</td></tr>
+    </table>
+
+    <div class="separateur"></div>
+
+    <!-- Lignes Verticales -->
+    {% for ligne in lignes %}
+    <div class="item-block">
+        <div style="font-weight:600;">{{ ligne.designation|truncatechars:40 }}</div>
+        
+        <div style="display: flex; justify-content: space-between;">
+            <span>Qté × PV HTT :</span>
+            <span>{{ ligne.quantite|truncate3 }} × {{ ligne.prix_unitaire_ht|truncate3 }}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+            <span>TC :</span><span>0.000</span>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+            <span>OTT :</span><span>0.000</span>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+            <span>PV HTVA :</span><span>{{ ligne.montant_ht|truncate3 }}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+            <span>TVA :</span><span>{{ ligne.montant_tva|truncate3 }}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-weight:700;">
+            <span>PF :</span><span>0.000</span>
+        </div>
+    </div>
+    {% endfor %}
+
+    <div class="separateur"></div>
+
+    <!-- Totaux -->
+    <table style="width:100%; font-size:8.4pt;">
+        <tr><td>Sous-total HT</td><td style="text-align:right;">{{ facture.total_ht|truncate3 }} {{ facture.devise }}</td></tr>
+        <tr><td>TVA</td><td style="text-align:right;">{{ facture.total_tva|truncate3 }} {{ facture.devise }}</td></tr>
+        <tr style="font-weight:800; font-size:10.1pt; border-top:2px solid #000;">
+            <td>TOTAL TTC</td>
+            <td style="text-align:right;">{{ facture.total_ttc|truncate3 }} {{ facture.devise }}</td>
+        </tr>
+    </table>
+
+    {% if montant_lettres %}
+    <div style="font-size:7.8pt; margin:5px 0;">
+        <strong>Nous disons :</strong> {{ montant_lettres }}
+    </div>
+    {% endif %}
+
+    <div class="separateur"></div>
+
+    {% if qr_code_url %}
+    <div class="center" style="margin:5px 0;">
+        <img src="{{ qr_code_url }}" style="width:25mm; height:25mm;">
+    </div>
+    {% endif %}
+
+    <div class="center" style="font-size:9.2pt; font-weight:bold; margin-top:4px;">
+        Merci pour votre confiance !
+    </div>
+
+</div>
+</body>
+</html>

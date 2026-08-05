@@ -1,0 +1,447 @@
+{% extends 'superadmin/base_superadmin.html' %}
+{% load l10n %}
+{% block title %}{{ page_title }} — {{ app_config.app_name }}{% endblock %}
+{% block nav_packages %}active{% endblock %}
+
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block page_subtitle %}Le prix HT de chaque option est prédéfini ici ; la réduction est calculée automatiquement par rapport au prix catalogue. Pour une option de mise à niveau (upgrade), le prix HT est la différence entre le package cible et le package inférieur de référence.{% endblock %}
+
+{% block content %}
+
+<div class="card shadow-sm">
+    <div class="card-body p-4">
+        <form id="package-form">
+
+            {% csrf_token %}
+
+            <!-- ══ Infos package ══ -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-7">
+                    <label class="form-label fw-semibold">Nom du package *</label>
+                    <input type="text" class="form-control" id="pkg-nom"
+                           value="{{ package.nom }}" placeholder="Ex : SUPREME" required>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="pkg-actif"
+                               {% if not package or package.actif %}checked{% endif %}>
+                        <label class="form-check-label" for="pkg-actif">Package actif</label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold">Description</label>
+                    <textarea class="form-control" id="pkg-desc" rows="2"
+                              placeholder="Description courte du package">{{ package.description }}</textarea>
+                </div>
+            </div>
+
+            <!-- ══ Options ══ -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-list-check me-2"></i>Options du package</h6>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btn-add-option">
+                    <i class="bi bi-plus-lg me-1"></i> Ajouter une option
+                </button>
+            </div>
+
+            <div id="options-container"></div>
+
+            <div id="options-empty" class="text-center text-muted border rounded-3 py-4">
+                <i class="bi bi-box d-block mb-2 fs-4"></i>
+                Aucune option. Cliquez sur « Ajouter une option ».
+            </div>
+
+            <div class="mt-5 pt-4 border-top d-flex justify-content-end gap-3">
+                <a href="{% url 'superadmin:packages_liste' %}" class="btn btn-outline-secondary px-4">
+                    <i class="bi bi-arrow-left me-1"></i> Retour
+                </a>
+                <button type="submit" class="btn btn-accent px-4">
+                    <i class="bi bi-save me-2"></i>Enregistrer le package
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+const OPTIONS_JSON = {{ options_json|safe }};
+const PRODUITS = [
+    {% for p in produits %}
+    {id: {{ p.pk }}, designation: "{{ p.designation|escapejs }}", prix: {{ p.prix_vente|floatformat:"0"|unlocalize }}},
+    {% endfor %}
+];
+const PRIX_PAR_PRODUIT = {};
+PRODUITS.forEach(p => { PRIX_PAR_PRODUIT[p.id] = p.prix || 0; });
+const PACKAGES_REF = {{ packages_ref_json|safe }};
+const PKG_ID = {% if package %}{{ package.pk }}{% else %}null{% endif %};
+const SAVE_URL = "{% if package %}{% url 'superadmin:package_save_pk' package.pk %}{% else %}{% url 'superadmin:package_save' %}{% endif %}";
+const LIST_URL = "{% url 'superadmin:packages_liste' %}";
+
+function refPrix(id) {
+    const p = PACKAGES_REF.find(x => String(x.id) === String(id));
+    return p ? (p.prix || 0) : 0;
+}
+
+function referenceOptions(selected) {
+    let html = '<option value="">— Package inférieur de référence —</option>';
+    PACKAGES_REF.forEach(p => {
+        if (PKG_ID !== null && String(p.id) === String(PKG_ID)) return;
+        const sel = String(p.id) === String(selected) ? ' selected' : '';
+        html += `<option value="${p.id}"${sel}>${p.nom} (${fmt(Math.round(p.prix))} BIF)</option>`;
+    });
+    return html;
+}
+
+function ciblePrix(optionCard) {
+    // Prix de référence du package cible = prix HT de sa première option
+    // (celle qui n'est pas une option d'upgrade) dans l'ordre du formulaire.
+    const cards = Array.from(document.querySelectorAll('#options-container .card'));
+    for (const c of cards) {
+        if (c === optionCard) continue;
+        if (c.querySelector('.opt-upgrade')?.checked) continue;
+        const val = parseFloat(c.querySelector('.opt-prix').value);
+        if (!isNaN(val)) return val;
+    }
+    return 0;
+}
+
+function majUpgrade(card) {
+    const estUpgrade = card.querySelector('.opt-upgrade').checked;
+    const refId = card.querySelector('.opt-reference')?.value;
+    const panel = card.querySelector('.upgrade-panel');
+    const prixInput = card.querySelector('.opt-prix');
+    const prixLabel = card.querySelector('.opt-prix-label');
+
+    if (panel) panel.style.display = estUpgrade ? 'block' : 'none';
+    if (prixInput) prixInput.readOnly = estUpgrade;
+    if (prixLabel) prixLabel.textContent = estUpgrade ? 'Prix HT (auto : cible − référence)' : 'Prix HT (prédéfini) *';
+
+    if (estUpgrade && !refId) {
+        const autoPrix = card.querySelector('.opt-prix-auto');
+        if (autoPrix) autoPrix.value = '—';
+    }
+    recomputeOption(card);
+}
+
+function fmt(n) {
+    return new Intl.NumberFormat('fr-FR').format(n);
+}
+
+function produitOptions(selected) {
+    let html = '<option value="">— Produit —</option>';
+    PRODUITS.forEach(p => {
+        const sel = String(p.id) === String(selected) ? ' selected' : '';
+        html += `<option value="${p.id}"${sel}>${p.designation}</option>`;
+    });
+    return html;
+}
+
+function recomputeOption(card) {
+    let prixHt = parseFloat(card.querySelector('.opt-prix').value) || 0;
+
+    const lignes = [];
+    card.querySelectorAll('.line-row').forEach(row => {
+        const produitId = row.querySelector('.line-produit').value;
+        const qte = parseFloat(row.querySelector('.line-qte').value) || 0;
+        if (produitId) {
+            lignes.push({produitId, qte});
+        }
+    });
+
+    let catalogue = 0;
+    lignes.forEach(l => { catalogue += l.qte * (PRIX_PAR_PRODUIT[l.produitId] || 0); });
+
+    // ── Option d'upgrade : prix HT = prix cible − prix de référence ──
+    const estUpgrade = card.querySelector('.opt-upgrade')?.checked;
+    const prixInput = card.querySelector('.opt-prix');
+    if (estUpgrade) {
+        const refId = card.querySelector('.opt-reference')?.value;
+        const ref = refId ? refPrix(refId) : 0;
+        const cible = ciblePrix(card);
+        prixHt = Math.max(0, cible - ref);
+        if (prixInput) prixInput.value = prixHt;
+    } else if (prixInput) {
+        prixHt = parseFloat(prixInput.value) || 0;
+    }
+
+    let main = null;
+    lignes.forEach(l => { if (!main || l.qte > main.qte) main = l; });
+
+    // Prix unitaire : (prix HT ÷ quantité du produit principal) + valeur des produits additionnels
+    let unitaire = 0;
+    let detail = '';
+    if (main && main.qte > 0) {
+        unitaire = prixHt / main.qte;
+        let extraValue = 0;
+        lignes.forEach(l => {
+            if (l.produitId !== main.produitId) extraValue += (PRIX_PAR_PRODUIT[l.produitId] || 0);
+        });
+        if (extraValue > 0) {
+            detail = `${fmt(Math.round(unitaire))} + ${fmt(extraValue)} = `;
+            unitaire += extraValue;
+        }
+    }
+
+    const reduction = catalogue - prixHt;
+
+    const champUnitaire = card.querySelector('.opt-unitaire');
+    if (champUnitaire) {
+        champUnitaire.value = main && main.qte > 0 ? `${fmt(Math.round(unitaire))} BIF` : '—';
+        champUnitaire.title = main && main.qte > 0 && detail ? detail + `${fmt(Math.round(unitaire))} BIF` : '';
+        champUnitaire.style.fontWeight = '600';
+    }
+    const champ = card.querySelector('.opt-reduction');
+    if (champ) {
+        champ.value = `${fmt(reduction)} BIF`;
+        champ.style.color = reduction > 0 ? 'var(--success)' : 'var(--text-muted)';
+        champ.style.fontWeight = '600';
+    }
+}
+
+function createLineTemplate(line, optionCard) {
+    const row = document.createElement('div');
+    row.className = 'row g-2 align-items-center';
+    const prodSel = line && line.produit_id ? String(line.produit_id) : '';
+    const qte = (line && line.quantite) ? line.quantite : 1;
+    row.innerHTML = `
+        <div class="col-6 col-md-7">
+            <select class="form-select form-select-sm line-produit">${produitOptions(prodSel)}</select>
+        </div>
+        <div class="col-4 col-md-3">
+            <input type="number" step="any" min="0.001" class="form-control form-control-sm line-qte" value="${qte}">
+        </div>
+        <div class="col-2 col-md-2 text-end">
+            <button type="button" class="btn btn-sm btn-outline-danger line-remove" title="Retirer la ligne">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>`;
+    row.querySelector('.line-remove').addEventListener('click', () => {
+        row.remove();
+        optionCard.dataset.lineCount = optionCard.querySelectorAll('.line-row').length;
+        recomputeOption(optionCard);
+    });
+    row.querySelector('.line-produit').addEventListener('change', () => recomputeOption(optionCard));
+    row.querySelector('.line-qte').addEventListener('input', () => recomputeOption(optionCard));
+    const wrapper = document.createElement('div');
+    wrapper.className = 'line-row mb-2';
+    wrapper.appendChild(row);
+    return wrapper;
+}
+
+function createOption(option) {
+    option = option || {};
+    const card = document.createElement('div');
+    card.className = 'card border mb-3';
+    card.style.borderLeft = '4px solid var(--accent)';
+
+    const header = document.createElement('div');
+    header.className = 'card-header bg-white d-flex justify-content-between align-items-center py-2';
+    header.innerHTML = `
+        <div class="d-flex gap-3 align-items-center">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input opt-actif" type="checkbox"
+                       ${option.actif === false ? '' : 'checked'}>
+                <label class="form-check-label small fw-semibold">Option active</label>
+            </div>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input opt-upgrade" type="checkbox"
+                       ${option.est_upgrade ? 'checked' : ''}>
+                <label class="form-check-label small fw-semibold text-primary">Mise à niveau (upgrade)</label>
+            </div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-danger opt-remove">
+            <i class="bi bi-trash me-1"></i> Supprimer
+        </button>`;
+
+    const body = document.createElement('div');
+    body.className = 'card-body py-3';
+    body.innerHTML = `
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Libellé de l'option *</label>
+                <input type="text" class="form-control opt-libelle"
+                       value="${option.libelle || ''}"
+                       placeholder="Ex : Création de vitrine arcade">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold opt-prix-label">Prix HT (prédéfini) *</label>
+                <input type="number" step="any" min="0" class="form-control opt-prix"
+                       value="${option.prix_ht ?? ''}"
+                       placeholder="0">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Prix unitaire (auto)</label>
+                <input type="text" class="form-control opt-unitaire bg-light" readonly
+                       value="" placeholder="—">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Réduction (auto)</label>
+                <input type="text" class="form-control opt-reduction bg-light" readonly
+                       value="" placeholder="—">
+            </div>
+            <div class="col-md-2 d-flex align-items-end justify-content-end">
+                <button type="button" class="btn btn-sm btn-outline-primary add-line">
+                    <i class="bi bi-plus-lg me-1"></i> Ligne produit
+                </button>
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold">Composition (produits du catalogue)</label>
+                <div class="lines-container"></div>
+            </div>
+            <div class="col-12">
+                <div class="upgrade-panel border rounded-3 bg-light p-3"
+                     style="display:${option.est_upgrade ? 'block' : 'none'};">
+                    <div class="row g-3 align-items-center">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Package inférieur de référence (déjà détenu)</label>
+                            <select class="form-select form-select-sm opt-reference">
+                                ${referenceOptions(option.package_reference_id)}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Prix d'upgrade (auto)</label>
+                            <input type="text" class="form-control form-control-sm opt-prix-auto bg-light" readonly value="">
+                        </div>
+                        <div class="col-md-4">
+                            <div class="small text-muted">
+                                <i class="bi bi-arrow-up-circle me-1"></i>
+                                Prix HT = prix du package cible − prix du package de référence.<br>
+                                Réduction = prix catalogue des produits ajoutés − prix d'upgrade.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+
+    card.appendChild(header);
+    card.appendChild(body);
+
+    const linesContainer = body.querySelector('.lines-container');
+    (option.lignes || []).forEach(l => linesContainer.appendChild(createLineTemplate(l, card)));
+    if ((option.lignes || []).length === 0) {
+        linesContainer.appendChild(createLineTemplate(null, card));
+    }
+    card.dataset.lineCount = linesContainer.querySelectorAll('.line-row').length;
+
+    card.querySelector('.opt-remove').addEventListener('click', () => card.remove());
+    card.querySelector('.opt-prix').addEventListener('input', () => recomputeOption(card));
+    card.querySelector('.opt-upgrade').addEventListener('change', () => majUpgrade(card));
+    card.querySelector('.opt-reference')?.addEventListener('change', () => recomputeOption(card));
+    card.querySelector('.add-line').addEventListener('click', () => {
+        linesContainer.appendChild(createLineTemplate(null, card));
+    });
+
+    majUpgrade(card);
+    recomputeOption(card);
+    return card;
+}
+
+const container = document.getElementById('options-container');
+const emptyMsg = document.getElementById('options-empty');
+
+function refreshEmpty() {
+    const has = container.querySelectorAll('.card').length > 0;
+    emptyMsg.style.display = has ? 'none' : 'block';
+}
+
+function render() {
+    container.innerHTML = '';
+    (OPTIONS_JSON.length ? OPTIONS_JSON : [null]).forEach(o => container.appendChild(createOption(o)));
+    refreshEmpty();
+}
+render();
+
+document.getElementById('btn-add-option').addEventListener('click', () => {
+    container.appendChild(createOption(null));
+    refreshEmpty();
+});
+
+container.addEventListener('click', () => refreshEmpty());
+
+document.getElementById('package-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+
+    const nom = document.getElementById('pkg-nom').value.trim();
+    if (!nom) { alert('Le nom du package est obligatoire.'); return; }
+
+    const options = [];
+    let upgradeValide = true;
+    container.querySelectorAll('.card').forEach(card => {
+        const libelle = card.querySelector('.opt-libelle').value.trim();
+        const prixRaw = card.querySelector('.opt-prix').value;
+        const prixHt = prixRaw === '' ? 0 : parseFloat(prixRaw);
+
+        const estUpgrade = card.querySelector('.opt-upgrade').checked;
+        const refId = card.querySelector('.opt-reference')?.value || '';
+
+        if (estUpgrade) {
+            if (!refId) {
+                upgradeValide = false;
+                alert(`L'option « ${libelle || 'sans libellé'} » est une mise à niveau : choisissez le package inférieur de référence.`);
+                return;
+            }
+            if (PKG_ID !== null && String(refId) === String(PKG_ID)) {
+                upgradeValide = false;
+                alert(`L'option « ${libelle || 'sans libellé'} » ne peut pas référencer le package lui-même.`);
+                return;
+            }
+        }
+
+        const lignes = [];
+        card.querySelectorAll('.line-row').forEach(row => {
+            const produitId = row.querySelector('.line-produit').value;
+            const qte = parseFloat(row.querySelector('.line-qte').value);
+            if (produitId) {
+                lignes.push({produit_id: produitId, quantite: qte || 1});
+            }
+        });
+
+        if (libelle && prixHt >= 0) {
+            options.push({
+                libelle: libelle,
+                prix_ht: prixHt,
+                actif: card.querySelector('.opt-actif').checked,
+                est_upgrade: estUpgrade,
+                package_reference_id: refId || null,
+                lignes: lignes,
+            });
+        }
+    });
+
+    if (!upgradeValide) return;
+
+    const btn = this.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Enregistrement…';
+
+    fetch(SAVE_URL, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+        },
+        body: JSON.stringify({
+            nom: nom,
+            description: document.getElementById('pkg-desc').value.trim(),
+            actif: document.getElementById('pkg-actif').checked,
+            options: options,
+        }),
+    })
+    .then(r => r.json().then(data => ({ok: r.ok, data})))
+    .then(({ok, data}) => {
+        if (ok) {
+            window.location.href = LIST_URL;
+        } else {
+            alert(data.error || 'Erreur serveur.');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-save me-2"></i>Enregistrer le package';
+        }
+    })
+    .catch(() => {
+        alert('Erreur réseau.');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-save me-2"></i>Enregistrer le package';
+    });
+});
+</script>
+{% endblock %}

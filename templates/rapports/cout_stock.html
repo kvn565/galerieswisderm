@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% block title %}Rapport Coût du Stock Vendu{% endblock %}
+{% block breadcrumb_parent %}Rapports{% endblock %}
+{% block breadcrumb_current %}Coût du Stock Vendu{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="page-title mb-1">
+            <i class="bi {{ rapport_icone }}" style="color:{{ rapport_clr }};"></i> {{ titre }}
+        </h1>
+        <p class="text-muted mb-0">
+            Détail des lignes de facture — produits et services vendus (nets des avoirs)
+        </p>
+    </div>
+
+    <!-- Boutons d'export -->
+    <div class="d-flex gap-2 align-items-center">
+        {% with request.GET.urlencode as querystring %}
+            <button type="button" class="btn btn-success"
+                onclick="window.open('{% url 'rapports:export_cout_stock_excel' %}{% if querystring %}?{{ querystring }}{% endif %}', '_blank')">
+                <i class="bi bi-file-earmark-excel"></i> Excel
+            </button>
+            <button type="button" class="btn btn-danger"
+                onclick="window.open('{% url 'rapports:export_cout_stock_pdf' %}{% if querystring %}?{{ querystring }}{% endif %}', '_blank')">
+                <i class="bi bi-file-earmark-pdf"></i> PDF
+            </button>
+        {% endwith %}
+
+        <button type="button" class="btn btn-outline-secondary"
+            onclick="window.location.href='{% url 'rapports:facturation' %}'">
+            <i class="bi bi-receipt"></i> Facturation
+        </button>
+        <button type="button" class="btn btn-outline-secondary"
+            onclick="window.location.href='{% url 'rapports:stock_actuel' %}'">
+            <i class="bi bi-archive"></i> Stock actuel
+        </button>
+    </div>
+</div>
+
+<!-- Filtres -->
+{% with show_service_filter=True %}
+    {% include 'rapports/_filtres.html' %}
+{% endwith %}
+
+<!-- TOTAUX PAR DEVISE -->
+<div class="row g-3 mb-4">
+    {% for devise, data in totaux_par_devise.items %}
+    <div class="col-6 col-md-4 col-lg-3">
+        <div class="card shadow-sm border-0 h-100 text-center">
+            <div class="card-body">
+                <div class="small text-muted mb-1 fw-medium">{{ devise }}</div>
+                
+                <div class="fs-4 fw-bold text-primary">
+                    {{ data.total_ht|floatformat:3 }} {{ devise }}
+                </div>
+                <div class="text-muted small">Total HT</div>
+
+                <div class="fs-5 fw-bold text-warning mt-3">
+                    {{ data.total_ttc|floatformat:3 }} {{ devise }}
+                </div>
+                <div class="text-muted small">Total TTC</div>
+
+                <div class="mt-2 small text-muted">{{ data.nb }} ligne(s)</div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info">Aucune donnée disponible.</div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Information sur les avoirs -->
+{% if totaux.nb_avoirs and totaux.nb_avoirs > 0 %}
+<div class="alert alert-warning">
+    <i class="bi bi-info-circle me-2"></i>
+    <strong>Attention :</strong> Les lignes provenant des {{ totaux.nb_avoirs }} facture(s) d’avoir (FA) 
+    ont été <strong>soustraites</strong> des totaux ci-dessus.
+</div>
+{% endif %}
+
+<!-- Tableau détaillé -->
+<div class="card shadow-sm border-0">
+    {% if lignes %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Facture</th>
+                        <th>Date</th>
+                        <th>Client</th>
+                        <th>Désignation</th>
+                        <th>Type</th>
+                        <th class="text-end">Qté</th>
+                        <th class="text-end">PU HT</th>
+                        <th class="text-end">TVA %</th>
+                        <th class="text-end">Montant HT</th>
+                        <th class="text-end">Montant TTC</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in lignes %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'facturer:detail' l.facture.pk %}" 
+                               class="fw-medium text-primary text-decoration-none">
+                                {{ l.facture.numero|default:"—" }}
+                            </a>
+                        </td>
+                        <td class="text-muted small">
+                            {{ l.facture.date_facture|date:"d/m/Y"|default:"—" }}
+                        </td>
+                        <td>{{ l.facture.client.nom|default:"—" }}</td>
+                        <td class="fw-medium">
+                            {% if l.produit %}{{ l.produit.designation }}
+                            {% elif l.service %}{{ l.service.designation }}
+                            {% else %}{{ l.designation|default:"—" }}{% endif %}
+                        </td>
+                        <td>
+                            {% if l.facture.type_facture == 'FA' %}
+                                <span class="badge bg-warning text-dark">Avoir (FA)</span>
+                            {% elif l.produit %}
+                                <span class="badge bg-info-subtle text-info">Produit</span>
+                            {% else %}
+                                <span class="badge bg-success-subtle text-success">Service</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end fw-medium">{{ l.quantite|default:0|floatformat:3 }}</td>
+                        <td class="text-end">
+                            {{ l.prix_unitaire_ht|floatformat:3|default:0 }}
+                        </td>
+                        <td class="text-end text-warning">{{ l.taux_tva|default:"0" }} %</td>
+                        <td class="text-end">
+                            {{ l.montant_ht|floatformat:3|default:0 }} 
+                            <small class="text-muted">{{ l.facture.devise|default:'BIF' }}</small>
+                        </td>
+                        <td class="text-end fw-semibold" style="color:{{ rapport_clr }}">
+                            {{ l.montant_ttc|floatformat:3|default:0 }} 
+                            <small class="text-muted">{{ l.facture.devise|default:'BIF' }}</small>
+                            {% if l.facture.type_facture == 'FA' %}<small class="text-danger"> (–)</small>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="text-center py-5 my-5">
+            <i class="bi bi-calculator display-1 text-muted opacity-50 mb-3 d-block"></i>
+            <h5 class="text-muted mb-2">Aucune vente trouvée</h5>
+            <p class="text-muted">Ajustez les filtres pour afficher les résultats.</p>
+        </div>
+    {% endif %}
+</div>
+
+{% endblock %}

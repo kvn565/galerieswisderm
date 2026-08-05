@@ -1,0 +1,383 @@
+{% extends 'base.html' %}
+{% block title %}Tableau de bord — WIBABI{% endblock %}
+{% block page_title %}Tableau de bord{% endblock %}
+{% block nav_accueil %}active{% endblock %}
+
+{% block content %}
+
+{# ── Résolution des URLs ── #}
+{% url 'facturer:liste'        as url_factures     %}
+{% url 'produits:liste'        as url_produits     %}
+{% url 'stock:entrees'         as url_entrees      %}
+{% url 'stock:sorties'         as url_sorties      %}
+{% url 'clients:liste'         as url_clients      %}
+{% url 'rapports:facturation'  as url_rapports     %}
+{% url 'categories:liste'      as url_categories   %}
+{% url 'fournisseurs:liste'    as url_fournisseurs %}
+{% url 'services:liste'        as url_services     %}
+{% url 'taux:liste'            as url_taux         %}
+{% url 'societe:liste'         as url_societe      %}
+{% url 'accounts:profil'       as url_profil       %}
+
+<div class="row g-4">
+
+    {# Bandeau de bienvenue #}
+    <div class="col-12">
+        <div style="background:linear-gradient(135deg,var(--bleu),#1a3f6f);border-radius:16px;padding:28px 32px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;">
+            <div>
+                <p style="color:rgba(255,255,255,0.55);font-size:0.8rem;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px;">Bienvenue</p>
+                <h2 style="font-family:'Playfair Display',serif;color:#fff;font-size:1.6rem;margin-bottom:4px;">{{ user.nom_complet }}</h2>
+                <p style="color:rgba(255,255,255,0.5);font-size:0.85rem;">{{ user.get_type_poste_display }}{% if user.societe %} — {{ user.societe.nom }}{% endif %}</p>
+            </div>
+            <div>
+                <div style="background:rgba(201,168,76,0.15);border:1px solid rgba(201,168,76,0.3);border-radius:10px;padding:12px 20px;text-align:right;">
+                    <div style="color:var(--or);font-size:0.75rem;letter-spacing:0.08em;text-transform:uppercase;">Date</div>
+                    <div style="color:#fff;font-size:0.95rem;font-weight:500;margin-top:2px;">{% now "l d F Y" %}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ==================== FACTURATION ==================== #}
+    {% if user.droit_facture_pnb or user.droit_facture_fdnb %}
+    {% if url_factures %}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_factures }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-head">
+                        <div class="dash-icon" style="background:#e8f1ff;"><i class="bi bi-receipt" style="color:#0d3c8a;"></i></div>
+                        <div class="dash-count">{{ compteurs.factures|default:0 }}</div>
+                    </div>
+                    <div class="dash-title">Factures</div>
+                    <div class="dash-sub">Créer &amp; gérer les factures</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+
+    {% if url_clients %}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_clients }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-head">
+                        <div class="dash-icon" style="background:#e8f1ff;"><i class="bi bi-people" style="color:#0d3c8a;"></i></div>
+                        <div class="dash-count">{{ compteurs.clients|default:0 }}</div>
+                    </div>
+                    <div class="dash-title">Clients</div>
+                    <div class="dash-sub">Gérer la base clients</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {# ==================== STOCK ==================== #}
+    {% if user.droit_stock_produit %}
+    {% if url_produits %}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_produits }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-head">
+                        <div class="dash-icon" style="background:#e8f8f0;"><i class="bi bi-box" style="color:#1a6b3a;"></i></div>
+                        <div class="dash-count">{{ compteurs.produits|default:0 }}</div>
+                    </div>
+                    <div class="dash-title">Produits</div>
+                    <div class="dash-sub">Catalogue des produits</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+
+    {% if url_entrees %}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_entrees }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-head">
+                        <div class="dash-icon" style="background:#e8f8f0;"><i class="bi bi-arrow-down-circle" style="color:#1a6b3a;"></i></div>
+                        <div class="dash-count">{{ compteurs.entrees|default:0 }}</div>
+                    </div>
+                    <div class="dash-title">Entrées stock</div>
+                    <div class="dash-sub">Réceptions &amp; approvisionnements</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+
+    {% if url_sorties %}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_sorties }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-head">
+                        <div class="dash-icon" style="background:#e8f8f0;"><i class="bi bi-arrow-up-circle" style="color:#1a6b3a;"></i></div>
+                        <div class="dash-count">{{ compteurs.sorties|default:0 }}</div>
+                    </div>
+                    <div class="dash-title">Sorties stock</div>
+                    <div class="dash-sub">Livraisons &amp; transferts</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+
+    {% if url_fournisseurs %}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_fournisseurs }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-head">
+                        <div class="dash-icon" style="background:#e8f8f0;"><i class="bi bi-truck" style="color:#1a6b3a;"></i></div>
+                        <div class="dash-count">{{ compteurs.fournisseurs|default:0 }}</div>
+                    </div>
+                    <div class="dash-title">Fournisseurs</div>
+                    <div class="dash-sub">Gérer les fournisseurs</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {# ==================== ANALYSE ==================== #}
+    {% if user.droit_rapports %}
+    {% if url_rapports %}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_rapports }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-icon" style="background:#fff8e5;"><i class="bi bi-bar-chart-line" style="color:#7d5a00;"></i></div>
+                    <div class="dash-title">Rapports</div>
+                    <div class="dash-sub">Chiffre d'affaires &amp; taxes</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {# ==================== PARAMÈTRES ==================== #}
+    {% if user.type_poste == 'DIRECTEUR' %}
+    {% if url_categories %}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_categories }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-head">
+                        <div class="dash-icon" style="background:#f0f3f8;"><i class="bi bi-tags" style="color:#4a5568;"></i></div>
+                        <div class="dash-count">{{ compteurs.categories|default:0 }}</div>
+                    </div>
+                    <div class="dash-title">Catégories</div>
+                    <div class="dash-sub">Catégories de produits</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+
+    {% if url_services %}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_services }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-head">
+                        <div class="dash-icon" style="background:#f0f3f8;"><i class="bi bi-briefcase" style="color:#4a5568;"></i></div>
+                        <div class="dash-count">{{ compteurs.services|default:0 }}</div>
+                    </div>
+                    <div class="dash-title">Services</div>
+                    <div class="dash-sub">Catalogue des services</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+
+    {% if url_taux %}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_taux }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-head">
+                        <div class="dash-icon" style="background:#f0f3f8;"><i class="bi bi-percent" style="color:#4a5568;"></i></div>
+                        <div class="dash-count">{{ compteurs.taux|default:0 }}</div>
+                    </div>
+                    <div class="dash-title">Taux TVA</div>
+                    <div class="dash-sub">Taxes configurées</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+
+    {% if url_societe %}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_societe }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-icon" style="background:#f0f3f8;"><i class="bi bi-building" style="color:#4a5568;"></i></div>
+                    <div class="dash-title">Ma société</div>
+                    <div class="dash-sub">Informations &amp; paramètres</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {# ==================== MON COMPTE ==================== #}
+    <div class="col-sm-6 col-lg-3">
+        <a href="{{ url_profil }}" class="card-link">
+            <div class="card dashboard-card">
+                <div class="card-body p-4">
+                    <div class="dash-icon" style="background:#f5e8ff;"><i class="bi bi-person-circle" style="color:#5b0d8a;"></i></div>
+                    <div class="dash-title">Mon profil</div>
+                    <div class="dash-sub">Mes droits &amp; informations</div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    {# ==================== GRAPHIQUE EN COURBE ==================== #}
+    <div class="col-12 mt-5">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-graph-up me-2 text-primary"></i>
+                    Évolution du Chiffre d'Affaires (30 derniers jours)
+                </h5>
+            </div>
+            <div class="card-body p-3">
+                {% if ca_data and labels %}
+                    <canvas id="caChart" height="110"></canvas>
+                {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-bar-chart fs-1 mb-3 d-block"></i>
+                        Aucune donnée disponible pour le moment
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Contact info en bas à droite -->
+<div style="position:fixed;bottom:20px;right:20px;z-index:9999;background:#fff;border:1px solid #e8ecf0;border-radius:12px;padding:14px 18px;box-shadow:0 4px 20px rgba(0,0,0,0.10);font-size:0.82rem;line-height:1.6;max-width:240px;">
+    <div style="font-weight:600;color:var(--bleu);margin-bottom:6px;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">
+        <i class="bi bi-telephone me-1"></i>Téléphone &amp; WhatsApp
+    </div>
+    <div style="color:#2c3e50;">+257 22 28 12 73</div>
+    <div style="color:#2c3e50;">
+        +257 71 14 24 83
+        <span style="display:inline-flex;align-items:center;gap:3px;background:#25D366;color:#fff;border-radius:4px;padding:0 5px;font-size:0.7rem;font-weight:600;margin-left:4px;">
+            <i class="bi bi-whatsapp" style="font-size:0.65rem;"></i>WhatsApp
+        </span>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .card-link { text-decoration: none; display: block; height: 100%; }
+    .dashboard-card {
+        transition: all 0.25s ease;
+        cursor: pointer;
+        height: 100%;
+    }
+    .dashboard-card:hover {
+        box-shadow: 0 10px 30px rgba(15,42,74,0.15);
+        transform: translateY(-4px);
+    }
+    .dash-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+        font-size: 1.35rem;
+    }
+    .dash-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 16px;
+    }
+    .dash-head .dash-icon { margin-bottom: 0; }
+    .dash-count {
+        font-size: 1.7rem;
+        font-weight: 700;
+        color: var(--or);
+        line-height: 1;
+    }
+    .dash-title { 
+        font-weight: 600; 
+        color: var(--bleu); 
+        margin-bottom: 4px; 
+        font-size: 0.97rem; 
+    }
+    .dash-sub { 
+        font-size: 0.8rem; 
+        color: #a0adb8; 
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const ctx = document.getElementById('caChart');
+    if (!ctx) return;
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: {{ labels|safe }},
+            datasets: [{
+                label: 'Chiffre d\'Affaires (BIF)',
+                data: {{ ca_data|safe }},
+                borderColor: '#0d3c8a',
+                backgroundColor: 'rgba(13, 60, 138, 0.08)',
+                borderWidth: 3,
+                tension: 0.35,
+                fill: true,
+                pointBackgroundColor: '#fff',
+                pointBorderWidth: 2.5,
+                pointRadius: 4.5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: true, position: 'top' },
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => ctx.raw.toLocaleString('fr-BI') + ' BIF'
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return (value / 1000000) + 'M';
+                        }
+                    }
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}
