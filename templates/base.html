@@ -332,8 +332,22 @@
         </a>
         {% endif %}
 
-        <!-- Société + Équipe (DIRECTEUR uniquement) -->
+        <!-- Société + Équipe + Trésorerie (DIRECTEUR uniquement) -->
         {% if user.type_poste == 'DIRECTEUR' and not user.is_superuser %}
+        <div class="nav-section">Trésorerie</div>
+        {% url 'facturer:caisse_list' as url_caisse %}
+        <a href="{{ url_caisse|default:'#' }}" class="nav-link-item {% block nav_caisse %}{% endblock %}">
+            <i class="bi bi-cash"></i> Caisse
+        </a>
+        {% url 'facturer:banque_list' as url_banque %}
+        <a href="{{ url_banque|default:'#' }}" class="nav-link-item {% block nav_banque %}{% endblock %}">
+            <i class="bi bi-bank"></i> Banque
+        </a>
+        {% url 'facturer:dette_list' as url_dette %}
+        <a href="{{ url_dette|default:'#' }}" class="nav-link-item {% block nav_dette %}{% endblock %}">
+            <i class="bi bi-journal-x"></i> Dette
+        </a>
+
         <div class="nav-section">Ma société</div>
         <a href="{% url 'societe:liste' %}" class="nav-link-item {% block nav_societe_ok %}{% endblock %}">
             <i class="bi bi-building"></i> Ma société

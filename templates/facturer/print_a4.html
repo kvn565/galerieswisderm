@@ -164,7 +164,8 @@
                 <caption>B. IDENTIFICATEUR DU CLIENT</caption>
                 <tr><td><span class="lbl">Nom du client</span></td><td>: {{ facture.client.nom|default:"Client divers" }}</td></tr>
                 <tr><td><span class="lbl">NIF</span></td><td>: {{ facture.client.nif|default:"—" }}</td></tr>
-                <tr><td><span class="lbl">Résident à</span></td><td>: {{ facture.client.adresse|default:facture.client.adresse_complete|default:"—" }}</td></tr>
+                <tr><td><span class="lbl">Téléphone</span></td><td>: {{ facture.client.telephone|default:"—" }}</td></tr>
+                <tr><td><span class="lbl">Adresse</span></td><td>: {{ facture.client.adresse_complete|default:"—" }}</td></tr>
                 <tr><td><span class="lbl">Assujetti à la TVA</span></td><td>: {% if facture.client.assujeti_tva %}Oui{% else %}Non{% endif %}</td></tr>
             </table>
         </div>
@@ -178,10 +179,10 @@
                 <th style="width:4%;">N°</th>
                 <th style="width:34%;">DÉSIGNATION</th>
                 <th style="width:8%;">QTÉ</th>
-                <th style="width:13%;">P.U HTVA</th>
-                <th style="width:13%;">P.T HTVA</th>
+                <th style="width:13%;">P.U</th>
+                <th style="width:13%;">P.T</th>
                 <th style="width:14%;">TVA ({{ facture.devise }})</th>
-                <th style="width:14%;">P.T TVAC</th>
+                <th style="width:14%;">PV TVAC</th>
             </tr>
         </thead>
         <tbody>

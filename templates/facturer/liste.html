@@ -348,6 +348,16 @@
                             {{ header_form.mode_paiement }}
                             <div class="invalid-feedback d-block">{{ header_form.mode_paiement.errors }}</div>
                         </div>
+                        <div class="col-md-6" id="wrapper_compte_bancaire" style="display: none;">
+                            <label class="form-label">Nom de la banque <span class="text-danger">*</span></label>
+                            {{ header_form.nom_banque }}
+                            <div class="invalid-feedback d-block">{{ header_form.nom_banque.errors }}</div>
+                            <div class="mt-2">
+                                <label class="form-label">Compte bancaire <span class="text-danger">*</span></label>
+                                {{ header_form.compte_bancaire }}
+                                <div class="invalid-feedback d-block">{{ header_form.compte_bancaire.errors }}</div>
+                            </div>
+                        </div>
                         <div class="col-md-6">
                             <label class="form-label">Devise</label>
                             {{ header_form.devise }}
@@ -742,6 +752,28 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
     });
+
+    const modePaiementSelect = document.getElementById('id_mode_paiement');
+    const wrapperCompteBancaire = document.getElementById('wrapper_compte_bancaire');
+    
+    function toggleCompteBancaire() {
+        if (modePaiementSelect && wrapperCompteBancaire) {
+            if (modePaiementSelect.value === 'BANQUE') {
+                wrapperCompteBancaire.style.display = 'block';
+            } else {
+                wrapperCompteBancaire.style.display = 'none';
+            }
+        }
+    }
+
+    if (modePaiementSelect) {
+        modePaiementSelect.addEventListener('change', toggleCompteBancaire);
+        // Toggle on modal open or page load
+        $('#modalCreerFacture').on('shown.bs.modal', function () {
+            toggleCompteBancaire();
+        });
+        toggleCompteBancaire();
+    }
 
 });
 </script>

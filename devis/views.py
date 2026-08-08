@@ -547,7 +547,8 @@ def ajax_info_package(request, pk):
             client_package = devis.client.package
 
     options = []
-    for opt in package.options.filter(actif=True).prefetch_related('lignes__produit').all():
+    # Options normales d'abord, options d'upgrade à la fin (comme les autres).
+    for opt in package.options.filter(actif=True).order_by('est_upgrade', 'id').prefetch_related('lignes__produit'):
         if opt.est_upgrade:
             # Visible uniquement pour un client qui détient déjà le package
             # inférieur de référence de cette option particulière.

@@ -7,6 +7,15 @@ from societe.models import Societe
 from produits.models import Produit
 
 
+def option_principale(package):
+    """Première option active non-upgrade d'un package : elle définit le prix HT
+    de référence du package (les options d'upgrade servent de « pont » entre deux
+    packages et ne sont pas prises en compte)."""
+    if not package:
+        return None
+    return package.options.filter(actif=True, est_upgrade=False).order_by('id').first()
+
+
 def prix_ht_principal(package):
     """Prix HT de référence d'un package : prix de sa première option active.
 
@@ -15,9 +24,7 @@ def prix_ht_principal(package):
     la différence entre le package supérieur (cible) et le package inférieur
     (déjà détenu) détermine le prix HT de l'option particulière.
     """
-    if not package:
-        return Decimal('0')
-    option = package.options.filter(actif=True, est_upgrade=False).order_by('id').first()
+    option = option_principale(package)
     return option.prix_ht if option else Decimal('0')
 
 
@@ -78,12 +85,12 @@ class PackageOption(models.Model):
         return f"{self.package.nom} — {self.libelle}"
 
     def save(self, *args, **kwargs):
-        # Pour une option d'upgrade, le prix HT est recalculé automatiquement :
-        # différence de prix HT entre le package supérieur (cible) et le package
-        # inférieur (déjà détenu). La réduction reste calculée par rapport au
-        # prix catalogue (catalogue_total - prix_ht).
-        if self.est_upgrade and self.package_reference_id:
-            self.prix_ht = self.prix_ht_upgrade
+        # Le prix HT est enregistré tel quel (comme pour toute autre option) :
+        # pour une option d'upgrade il est calculé côté formulaire comme la
+        # différence entre le prix du package cible et celui du package inférieur
+        # de référence. Aucun recalcul ici, pour ne jamais écraser la valeur
+        # envoyée (un recalcul serveur fondé sur l'option principale du package
+        # peut retomber à 0 si cette option est marquée « upgrade »).
         super().save(*args, **kwargs)
 
     @property

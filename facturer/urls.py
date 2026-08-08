@@ -9,6 +9,18 @@ urlpatterns = [
     path('',                              views.facture_liste,          name='liste'),
     path('<int:pk>/',                     views.facture_detail,         name='detail'),
 
+    # ─── Trésorerie ────────────────────────────────────────────────────────────
+    path('caisse/',                       views.caisse_list,            name='caisse_list'),
+    path('banque/',                       views.banque_list,            name='banque_list'),
+    path('dette/',                        views.dette_list,             name='dette_list'),
+    path('dette/<int:facture_id>/payer/', views.payer_dette,            name='payer_dette'),
+
+    # ─── Export Excel des journaux ─────────────────────────────────────────────
+    path('caisse/export/excel/',          views.export_caisse_excel,    name='export_caisse_excel'),
+    path('banque/export/excel/',          views.export_banque_excel,    name='export_banque_excel'),
+    path('dette/export/excel/',           views.export_dette_excel,     name='export_dette_excel'),
+
+
     # ─── Annulation de facture ────────────────────────────────────────────────
     path('<int:pk>/annuler/',             views.facture_annuler,        name='annuler'),
     path('<int:pk>/renvoyer-annulation/', views.facture_renvoyer_annulation, name='renvoyer-annulation'),

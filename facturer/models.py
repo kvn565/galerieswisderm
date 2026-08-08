@@ -67,6 +67,8 @@ class Facture(models.Model):
 
     devise = models.CharField(max_length=5, choices=DEVISE_CHOICES, default='BIF', verbose_name="Devise")
     mode_paiement = models.CharField(max_length=10, choices=MODE_PAIEMENT_CHOICES, default='CAISSE', verbose_name="Mode de paiement")
+    compte_bancaire = models.CharField(max_length=150, blank=True, null=True, verbose_name="Compte bancaire")
+    nom_banque = models.CharField(max_length=150, blank=True, null=True, verbose_name="Nom de la banque")
     applique_tva = models.BooleanField(default=True, verbose_name="Appliquer la TVA")
 
     total_ht = models.DecimalField(max_digits=14, decimal_places=3, default=0, editable=False)
@@ -254,6 +256,21 @@ class Facture(models.Model):
             return num2words(montant, lang='fr').capitalize() + f" {devise_text}."
         except Exception:
             return f"{self.total_ttc} {self.devise}"
+
+    @property
+    def montant_paye(self):
+        from django.db.models import Sum
+        total = self.paiements.aggregate(tot=Sum('montant'))['tot'] or Decimal('0.000')
+        return total.quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+
+    @property
+    def reste_a_payer(self):
+        if self.mode_paiement != 'CREDIT':
+            return Decimal('0.000')
+        reste = self.total_ttc - self.montant_paye
+        if reste < 0:
+            reste = Decimal('0.000')
+        return reste.quantize(Decimal('0.001'), rounding=ROUND_DOWN)
 
     @property
     def est_envoyee_obr(self):
@@ -492,3 +509,22 @@ class FacturePendingOBR(models.Model):
 
 # ==================== DEVIS =============================================== #
 from devis.models import Devis, LigneDevis
+
+# ==================== PAIEMENT FACTURE ===================================== #
+class PaiementFacture(models.Model):
+    facture = models.ForeignKey(Facture, on_delete=models.CASCADE, related_name='paiements')
+    montant = models.DecimalField(max_digits=14, decimal_places=3, verbose_name="Montant")
+    date_paiement = models.DateTimeField(default=timezone.now, verbose_name="Date de paiement")
+    mode_paiement = models.CharField(max_length=10, choices=Facture.MODE_PAIEMENT_CHOICES, default='CAISSE', verbose_name="Mode de paiement")
+    compte_bancaire = models.CharField(max_length=150, blank=True, null=True, verbose_name="Compte bancaire")
+    nom_banque = models.CharField(max_length=150, blank=True, null=True, verbose_name="Nom de la banque")
+    cree_par = models.ForeignKey('superadmin.Utilisateur', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Créé par")
+
+    class Meta:
+        verbose_name = "Paiement de facture"
+        verbose_name_plural = "Paiements de factures"
+        ordering = ['-date_paiement']
+
+    def __str__(self):
+        return f"Paiement {self.montant} BIF le {self.date_paiement.strftime('%d/%m/%Y')}"
+

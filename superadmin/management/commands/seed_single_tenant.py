@@ -23,7 +23,7 @@ class Command(BaseCommand):
                             help="Mot de passe du superadmin.")
         parser.add_argument('--directeur', type=str, default='directeur',
                             help="Nom d'utilisateur du directeur.")
-        parser.add_argument('--directeur-pass', type=str, default='Directeur@2026',
+        parser.add_argument('--directeur-pass', type=str, default='gerant@2026',
                             help="Mot de passe du directeur.")
 
     @transaction.atomic

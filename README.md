@@ -110,7 +110,7 @@ Comptes par défaut (à changer impérativement en production) :
 | Rôle | Identifiant | Mot de passe |
 |------|-------------|--------------|
 | Superadmin | `admin` | `Admin@2026` |
-| Directeur | `directeur` | `Directeur@2026` |
+| Directeur | `directeur` | `gerant@2026` |
 
 ### Lancement en développement
 
@@ -128,23 +128,51 @@ Double-cliquer sur **`demarrer_reseau.bat`** (ou utiliser l'exe autonome, cf. ci
 
 ## Application autonome (.exe)
 
-Le dossier **`dist/`** contient une application autonome : copier **tout le dossier** sur le PC
-cible (exe 73 Mo + GTK pour les PDF + base de données).
+Le dossier **`dist/Facturation/`** contient une application autonome (mode onedir) : copier **tout
+ce dossier** sur le PC cible (exe + `_internal/` + GTK pour les PDF + base de données).
+*Démarrage* : la **première ouverture** après installation peut prendre 10 à 30 s (l'antivirus
+analyse les fichiers une fois) ; les **ouvertures suivantes ≈ 5-8 s** (navigateur à ~3 s,
+page affichée à ~8 s).
 
-### Premier démarrage
+> Pour passer en un seul exe (onefile) : `construire_exe.ps1` sans `-Onedir`.
+
+### Démarrage
 
 1. Double-cliquer sur `Facturation.exe` ou sur le raccourci bureau **« Facturation »**.
-2. Saisir le **mot de passe de protection du code** (communiqué par le propriétaire).
-3. L'application :
-   - déchiffre le code en mémoire (dossier temporaire supprimé à la fermeture) ;
+2. L'application :
+   - déchiffre automatiquement le code en mémoire (dossier temporaire supprimé à la fermeture) ;
    - applique les migrations nécessaires ;
    - démarre le serveur local (port 8000, ou suivant si occupé) ;
    - ouvre le navigateur en **mode application autonome** (`--app`) ;
    - affiche une **fenêtre de contrôle** : adresse « Ce PC », adresse **Réseau** (LAN),
-     boutons **Ouvrir**, **Autoriser réseau** (pare-feu Windows), **Quitter**.
+     boutons **Ouvrir**, **Autoriser réseau** (pare-feu Windows), **Quitter** ;
+   - le navigateur est ouvert dès que le serveur écoute (~10 s) ; le choix du navigateur
+     (Par défaut, Chrome, Edge, Firefox, …) se fait dans la fenêtre de contrôle et est
+     mémorisé dans `config.json` à côté de l'exe.
 
-> Le **mot de passe n'est jamais stocké** : sans lui, l'application refuse de démarrer et le code
-> reste illisible. `db.sqlite3`, `media/` et `logs/` sont créés à côté de l'exe.
+> Le **mot de passe est défini une seule fois** (à la construction, par défaut sinon) : la clé de
+> déchiffrement est **embarquée** dans l'exe, il n'y a **pas de saisie à chaque lancement**, et
+> déplacer l'application la fait fonctionner partout avec ce même mot de passe configuré.
+> `db.sqlite3`, `media/` et `logs/` sont créés à côté de l'exe.
+
+### Réinitialiser les données (livraison « à zéro »)
+
+Pour livrer l'application **sans aucune donnée** (mais avec la société, les utilisateurs par défaut
+et le menu superadmin conservés) :
+
+- **Depuis l'application** : se connecter en superadmin (`admin`) → menu **Réinitialisation**
+  (zone dangereuse, taper `REINITIALISER`). Les données métier sont supprimées, les taux TVA
+  (0 %, 10 %, 18 %) sont recréés, les comptes restent connectables.
+- **Depuis la console** (avant copie du dossier de livraison) :
+
+```powershell
+$env:FACTURATION_RUN_DIR = "$PWD\dist\Facturation"
+python manage.py reinitialiser_donnees
+```
+
+⚠️ La commande supprime : clients, produits, services, factures, devis, stock, fournisseurs,
+catégories, rapports, packages, historique et sauvegardes. Elle **conserve** la société, les
+utilisateurs et la configuration.
 
 ### Accès depuis un autre PC du réseau
 
@@ -158,28 +186,36 @@ cible (exe 73 Mo + GTK pour les PDF + base de données).
 
 Le code source est chiffré en **AES-256** (Fernet + PBKDF2-HMAC, 400 000 itérations) par
 `crypter_code.py` : les fichiers `.py` sont transformés en `.enc` dans `build_code/` avec un
-`manifest.json` (sel et itérations). Le mot de passe n'est stocké **nulle part**.
+`manifest.json` (sel et itérations) et une **clé de déchiffrement embarquée** `key.bin`.
+
+Le mot de passe est **défini une seule fois** à la construction (par défaut sinon). Il est le
+**même sur toutes les machines** et **part avec l'application** : aucune saisie de mot de passe
+n'est demandée au lancement, et déplacer/copier l'application (dossier `dist/Facturation/`) la fait
+fonctionner partout avec ce même mot de passe configuré.
 
 ```powershell
-python crypter_code.py "TonMotDePasse"
+python crypter_code.py ["TonMotDePasse"]     # si absent -> mot de passe par défaut
 ```
 
-En cas de perte du mot de passe, les fichiers chiffrés sont **irrécupérables** — conservez une
-copie des sources originales.
+> Comme la clé de déchiffrement est embarquée (nécessaire pour ne pas demander le mot de passe à
+> chaque lancement), le code n'est pas lisible en clair (bytecode chiffré, anti-vol) mais une
+> personne très technique pourrait extraire la clé. Conservez une copie des sources originales.
 
 ---
 
 ## Construire l'exe
 
-Le script `construire_exe.ps1` enchaîne : chiffrement du code → packaging PyInstaller onefile →
-copie de la base, du GTK et des dossiers media/logs → création du raccourci bureau.
+Le script `construire_exe.ps1` enchaîne : chiffrement du code → packaging PyInstaller → copie de
+la base, du GTK et des dossiers media/logs → création du raccourci bureau. Par défaut un **seul
+exe** (onefile) ; ajouter **`-Onedir`** pour un démarrage plus rapide (recommandé, ≈5-8 s) :
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File construire_exe.ps1 -MotDePasse "TonVraiMDP"
+powershell -ExecutionPolicy Bypass -File construire_exe.ps1 [-MotDePasse "TonVraiMDP"] [-Onedir]
 ```
 
-> Le mot de passe passé au script sert à **chiffrer** le code ; c'est celui que l'utilisateur
-> devra saisir au premier démarrage de l'exe.
+> Le mot de passe passé au script sert à **chiffrer** le code (défini une seule fois, par défaut
+> sinon). La clé de déchiffrement est embarquée dans l'exe : **pas de saisie à chaque démarrage**,
+> l'application se déplace avec le même mot de passe configuré.
 
 Raccourcis manuels : `creer_raccourci.ps1` (icône bureau), `generer_icone.py` (icône `assets/icone.ico`).
 
@@ -214,7 +250,7 @@ facture_arcadegalerie/
 ├── construire_exe.ps1        # Construction de l'exe
 ├── demarrer_reseau.bat       # Lancement réseau local
 ├── db.sqlite3                # Base de données SQLite
-└── dist/                     # Application autonome livrable (exe + GTK + db)
+└── dist/Facturation/          # Application autonome livrable (exe + _internal + GTK + db)
 ```
 
 ---
@@ -242,3 +278,4 @@ catalogue, stock, clients, devis, facturation, rapports, administration, dépann
 | PDF WeasyPrint absents | Vérifier que le dossier GTK (GTK3-Runtime) est copié à côté de l'exe. |
 | Mot de passe oublié | Impossible de déchiffrer `build_code/` — reconstruire depuis les sources. |
 | Connexion refusée « compte désactivé » | Demander au Directeur de réactiver le compte. |
+| Page blanche / « Ce site est inaccessible » | L'exe est obsolète : reconstruire avec `construire_exe.ps1` (le fix `django.setup()` + auto-déchiffrement est intégré). |

@@ -1,16 +1,23 @@
 # -*- coding: utf-8 -*-
 """
-Lanceur de l'application Facturation (version protégée par mot de passe).
+Lanceur de l'application Facturation (code source protégé, anti-vol).
 
-- Développement :  python launcher.py   (sans build_code : lance directement)
+- Développement :  python launcher.py   (exécution directe depuis les sources)
 - Exe figé (PyInstaller onefile) :
-    1. Demande le mot de passe de protection (connu du propriétaire)
-    2. Déchiffre le code AES-256 dans un dossier temporaire
-    3. Lance le serveur + ouvre le navigateur en mode application autonome
+    1. Déchiffre le code (bytecode .pyc chiffré, jamais de .py en clair) avec
+       la clé embarquée dans build_code/key.bin.
+    2. Lance le serveur + ouvre le navigateur en mode application autonome
        (Chrome/Edge --app) + petite fenêtre de contrôle (URL, réseau, arrêt)
 
-SANS le bon mot de passe : l'application refuse de démarrer.
-La base (db.sqlite3), media/ et logs/ vivent DANS le dossier de l'exe.
+Le mot de passe protège la LECTURE du code source :
+- il est défini UNE SEULE FOIS lors de la construction (crypter_code.py),
+- il est le MÊME sur toutes les machines (par défaut si non précisé),
+- la clé de déchiffrement est EMBARQUÉE dans l'exe : plus de saisie de mot de
+  passe à chaque lancement, et déplacer l'application la fait fonctionner
+  partout avec ce même mot de passe configuré,
+- le code est déchiffré dans un dossier temporaire, supprimé à la fermeture.
+
+La base (db.sqlite3), media/ et logs/ vivent dans le dossier de l'exe.
 """
 import os
 import sys
@@ -24,10 +31,14 @@ import tempfile
 import time
 import urllib.request
 
+from cryptography.fernet import Fernet
+
 FROZEN = getattr(sys, 'frozen', False)
 
 DEFAULT_PORT = 8000
 MAX_PORT_ATTEMPTS = 10
+
+LOCK = {'fh': None}
 
 
 def app_dir():
@@ -38,6 +49,35 @@ def app_dir():
 
 def bundle_dir():
     return os.path.join(getattr(sys, '_MEIPASS', app_dir()), 'build_code')
+
+
+def deja_en_cours():
+    """Renvoie le port d'une instance déjà lancée, ou None."""
+    for port in range(DEFAULT_PORT, DEFAULT_PORT + MAX_PORT_ATTEMPTS):
+        try:
+            with urllib.request.urlopen(
+                    'http://127.0.0.1:%d/accounts/login/' % port, timeout=1.5):
+                return port
+        except Exception:
+            continue
+    return None
+
+
+def verrou_application():
+    """Une seule instance à la fois (Windows). True si l'instance peut démarrer."""
+    try:
+        import msvcrt
+        lock_path = os.path.join(app_dir(), '.facturation.lock')
+        fh = open(lock_path, 'a+')
+        try:
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            LOCK['fh'] = fh
+            return True
+        except OSError:
+            fh.close()
+            return False
+    except Exception:
+        return True  # pas de verrou possible : on autorise (mode dégradé)
 
 
 def lan_ip():
@@ -52,26 +92,77 @@ def lan_ip():
         return '127.0.0.1'
 
 
-def find_browser():
-    candidates = []
-    for env in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA'):
+BROWSER_CANDIDATS = [
+    ('Google Chrome',    r'Google\Chrome\Application\chrome.exe',         True),
+    ('Microsoft Edge',   r'Microsoft\Edge\Application\msedge.exe',        True),
+    ('Brave',            r'BraveSoftware\Brave-Browser\Application\brave.exe', True),
+    ('Vivaldi',          r'Vivaldi\Application\vivaldi.exe',              True),
+    ('Opera',            r'Opera\launcher.exe',                           False),
+    ('Mozilla Firefox',  r'Mozilla Firefox\firefox.exe',                  False),
+]
+
+
+def detect_browsers():
+    """Renvoie la liste des navigateurs trouvés : [(nom, chemin, mode_app), ...]."""
+    trouves = []
+    for env in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA', 'APPDATA'):
         root = os.environ.get(env)
         if not root:
             continue
-        candidates.append(os.path.join(root, r'Google\Chrome\Application\chrome.exe'))
-        candidates.append(os.path.join(root, r'Microsoft\Edge\Application\msedge.exe'))
-        candidates.append(os.path.join(root, r'Google\Application\chrome.exe'))
-    for c in candidates:
-        if os.path.exists(c):
-            return c
+        for nom, rel, mode_app in BROWSER_CANDIDATS:
+            chemin = os.path.join(root, rel)
+            if os.path.exists(chemin) and not any(c == chemin for _, c, _ in trouves):
+                trouves.append((nom, chemin, mode_app))
+    return trouves
+
+
+def config_path():
+    return os.path.join(app_dir(), 'config.json')
+
+
+def charger_config():
+    try:
+        with open(config_path(), 'r', encoding='utf-8') as fh:
+            return json.load(fh)
+    except Exception:
+        return {}
+
+
+def sauver_config(donnees):
+    try:
+        with open(config_path(), 'w', encoding='utf-8') as fh:
+            json.dump(donnees, fh)
+    except Exception:
+        pass
+
+
+def find_browser():
+    """Navigateur à utiliser : celui configuré par l'utilisateur, sinon le premier trouvé."""
+    cfg = charger_config()
+    choisi = cfg.get('navigateur')
+    for nom, chemin, mode_app in detect_browsers():
+        if chemin == choisi:
+            return (nom, chemin, mode_app)
+    for nom, chemin, mode_app in detect_browsers():
+        return (nom, chemin, mode_app)
     return None
 
 
-def open_app_window(url):
-    browser = find_browser()
+def open_app_window(url, browser=None):
+    """Ouvre url dans le navigateur choisi (mode application si supporté)."""
+    if browser is None:
+        browser = find_browser()
     if browser:
+        nom, chemin, mode_app = browser
         try:
-            subprocess.Popen([browser, '--app=' + url])
+            if mode_app:
+                subprocess.Popen([
+                    chemin,
+                    '--app=' + url,
+                    '--proxy-bypass-list=<-loopback>',
+                ])
+            else:
+                subprocess.Popen([chemin, url])
             return
         except Exception:
             pass
@@ -80,46 +171,77 @@ def open_app_window(url):
 
 
 # ─────────────────────────────────────────────────────────────────
-#  PROTECTION PAR MOT DE PASSE (code chiffré AES-256)
+#  PROTECTION DU CODE SOURCE (mot de passe unique, défini à la construction)
 # ─────────────────────────────────────────────────────────────────
+# Le mot de passe protège UNIQUEMENT le code source :
+#  - il est défini UNE SEULE FOIS par crypter_code.py (avant la livraison),
+#  - il est le MÊME sur toutes les machines (par défaut si non précisé),
+#  - la clé de déchiffrement est embarquée (build_code/key.bin) : PAS de
+#    demande de mot de passe à chaque lancement ; déplacer l'application la
+#    fait fonctionner partout avec ce même mot de passe configuré,
+#  - le code est déchiffré dans un dossier temporaire (supprimé à la fermeture).
 
-def ask_password():
-    """Demande le mot de passe (console en dev, boîte de dialogue en exe).
+ITERATIONS = 400000
 
-    Si la variable d'environnement FACTURATION_PASSWORD est définie, elle est
-    utilisée automatiquement (utile pour l'automatisation ; il faut quand même
-    connaître le bon mot de passe pour que le déchiffrement réussisse).
+# Mot de passe de protection (défini par défaut, UNE SEULE FOIS). Doit être le
+# même que celui défini dans crypter_code.py.
+DEFAULT_PASSWORD = 'jobs_test_1234'
+
+
+def deriver_cle(password, salt, iterations=ITERATIONS):
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32,
+                     salt=salt, iterations=iterations)
+    return Fernet(base64.urlsafe_b64encode(kdf.derive(password.encode('utf-8'))))
+
+
+def nom_pyc(rel):
+    """Convertit un chemin .py en chemin bytecode .pyc."""
+    return rel[:-3] + '.pyc' if rel.endswith('.py') else rel
+
+
+def charger_cle(bundle):
+    """Renvoie l'objet Fernet de déchiffrement.
+
+    La clé embarquée (build_code/key.bin) est utilisée en priorité ; à défaut,
+    on la re-dérive depuis le mot de passe par défaut (compatibilité).
     """
-    auto = os.environ.get('FACTURATION_PASSWORD')
-    if auto:
-        return auto
-    if not FROZEN:
-        import getpass
-        return getpass.getpass('Mot de passe de protection du code : ')
+    key_path = os.path.join(bundle, 'key.bin')
+    if os.path.exists(key_path):
+        with open(key_path, 'r', encoding='ascii') as fh:
+            token = fh.read().strip()
+        return Fernet(token.encode('ascii'))
+    with open(os.path.join(bundle, 'manifest.json'), 'r', encoding='utf-8') as fh:
+        manifest = json.load(fh)
+    salt = base64.b64decode(manifest['sel'])
+    iterations = int(manifest.get('iterations', ITERATIONS))
+    return deriver_cle(DEFAULT_PASSWORD, salt, iterations)
+
+
+def decrypt_bundle(bundle, cipher):
+    """Déchiffre tout le code du bundle dans un dossier temporaire.
+
+    None si le bundle est corrompu.
+    """
+    tmp = None
     try:
-        import tkinter as tk
+        with open(os.path.join(bundle, 'manifest.json'), 'r', encoding='utf-8') as fh:
+            manifest = json.load(fh)
+
+        tmp = tempfile.mkdtemp(prefix='facturation_')
+        for rel in manifest['files']:
+            with open(os.path.join(bundle, rel + '.enc'), 'rb') as fh:
+                data = cipher.decrypt(fh.read())
+            out = os.path.join(tmp, nom_pyc(rel))
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with open(out, 'wb') as fh:
+                fh.write(data)
+        return tmp
     except Exception:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
         return None
-    result = {'value': None}
-
-    def on_ok(event=None):
-        result['value'] = entry.get()
-        root.destroy()
-
-    root = tk.Tk()
-    root.title('Facturation — Mot de passe')
-    root.geometry('340x150')
-    root.resizable(False, False)
-    tk.Label(root, text='Entrez le mot de passe de protection :',
-             font=('Segoe UI', 11)).pack(pady=(24, 8))
-    entry = tk.Entry(root, show='*', font=('Segoe UI', 12), width=28)
-    entry.pack(pady=(0, 12))
-    entry.focus_set()
-    entry.bind('<Return>', on_ok)
-    tk.Button(root, text='Démarrer', command=on_ok, width=14,
-              bg='#0d3c8a', fg='white', relief='flat').pack()
-    root.mainloop()
-    return result['value']
 
 
 def show_error(message):
@@ -137,73 +259,48 @@ def show_error(message):
         pass
 
 
-def decrypt_bundle(bundle, manifest_path, password):
-    """Déchiffre tout le code dans un dossier temporaire. None si mauvais mot de passe."""
-    try:
-        from cryptography.hazmat.primitives import hashes
-        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-        from cryptography.fernet import Fernet
-    except Exception as e:
-        show_error('Bibliothèque de chiffrement introuvable : %s' % e)
-        return None
-
-    tmp = None
-    try:
-        with open(manifest_path, 'r', encoding='utf-8') as fh:
-            manifest = json.load(fh)
-        salt = base64.b64decode(manifest['salt'])
-        kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32,
-                         salt=salt, iterations=manifest['iterations'])
-        key = base64.urlsafe_b64encode(kdf.derive(password.encode('utf-8')))
-        cipher = Fernet(key)
-
-        tmp = tempfile.mkdtemp(prefix='facturation_')
-        for rel in manifest['files']:
-            enc_path = os.path.join(bundle, rel + '.enc')
-            with open(enc_path, 'rb') as fh:
-                token = fh.read()
-            data = cipher.decrypt(token)
-            out = os.path.join(tmp, rel)
-            os.makedirs(os.path.dirname(out), exist_ok=True)
-            with open(out, 'wb') as fh:
-                fh.write(data)
-        return tmp
-    except Exception:
-        if tmp:
-            shutil.rmtree(tmp, ignore_errors=True)
-        return None
-
-
 def prepare_code():
-    """Déchiffre le code si le bundle existe. Retourne le dossier déchiffré ou None."""
+    """Prépare le code : déchiffre automatiquement avec la clé embarquée.
+
+    Retourne le dossier de code déchiffré, ou None en développement.
+    """
+    if not FROZEN:
+        return None  # dev : exécution depuis les sources
+
     bundle = bundle_dir()
     manifest_path = os.path.join(bundle, 'manifest.json')
     if not os.path.exists(manifest_path):
-        if FROZEN:
-            show_error('Fichiers de code introuvables (build_code manquant).')
-            sys.exit(1)
-        return None  # dev : exécution depuis les sources
-
-    password = ask_password()
-    if not password:
-        show_error('Aucun mot de passe saisi. Application arrêtée.')
+        show_error('Fichiers de code introuvables (build_code manquant).')
         sys.exit(1)
-    code_dir = decrypt_bundle(bundle, manifest_path, password)
+
+    try:
+        cipher = charger_cle(bundle)
+        code_dir = decrypt_bundle(bundle, cipher)
+    except Exception:
+        code_dir = None
     if code_dir is None:
-        show_error('Mot de passe incorrect. Application arrêtée.')
+        show_error('Impossible de déchiffrer le code (bundle corrompu).')
         sys.exit(1)
     sys.path.insert(0, code_dir)
     return code_dir
 
 
 def wait_http(url, timeout=30):
+    """Attend que le serveur écoute sur le port (connexion TCP acceptée).
+
+    Plus rapide qu'une requête HTTP complète : le navigateur s'ouvre dès que
+    le serveur accepte les connexions, le rendu de la page se fait ensuite.
+    """
+    from urllib.parse import urlparse
+    p = urlparse(url)
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            with urllib.request.urlopen(url, timeout=2):
-                return True
+            s = socket.create_connection((p.hostname, p.port), timeout=2)
+            s.close()
+            return True
         except Exception:
-            time.sleep(0.5)
+            time.sleep(0.2)
     return False
 
 
@@ -245,17 +342,111 @@ def add_firewall_rule(port):
         return False
 
 
+def verifier_os():
+    """Limite l'application à Windows 8, 10 ou 11. Renvoie (ok, message)."""
+    if sys.platform != 'win32':
+        return False, 'Cette application fonctionne uniquement sous Windows 8, 10 ou 11.'
+    try:
+        v = sys.getwindowsversion()
+    except Exception:
+        return True, ''
+    if (v.major, v.minor) < (6, 2):  # avant Windows 8
+        return False, ('Cette application nécessite Windows 8, 10 ou 11.\n'
+                       'Système détecté : Windows %d.%d.' % (v.major, v.minor))
+    return True, ''
+
+
+def creer_raccourci():
+    """Crée automatiquement les raccourcis Bureau + menu Démarrer (exe figé).
+
+    Appelé au premier lancement : l'icône apparaît sans rien installer.
+    """
+    if not FROZEN:
+        return
+    try:
+        import ctypes
+        exe = os.path.abspath(sys.executable)
+        nom = 'Facturation.lnk'
+        icone = os.path.join(app_dir(), 'icone.ico')
+        icone = icone if os.path.exists(icone) else exe + ',0'
+
+        def dossier_special(csidl):
+            buf = ctypes.create_unicode_buffer(512)
+            if ctypes.windll.shell32.SHGetFolderPathW(None, csidl, None, 0, buf) == 0:
+                return buf.value
+            return ''
+
+        chemins = set()
+        for csidl in (0x0000, 0x0010):  # Bureau
+            d = dossier_special(csidl)
+            if d:
+                chemins.add(d)
+        d = dossier_special(0x0002)  # Menu Démarrer
+        if d:
+            chemins.add(d)
+
+        def besoin_de_mise_a_jour(chemin):
+            if os.path.exists(chemin):
+                try:
+                    with open(chemin, 'rb') as fh:
+                        return exe.encode('utf-16-le') not in fh.read()
+                except Exception:
+                    return True
+            return True
+
+        for dossier in chemins:
+            cible = os.path.join(dossier, nom)
+            if not besoin_de_mise_a_jour(cible):
+                continue
+            cmd = (
+                "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%s');"
+                "$s.TargetPath='%s';$s.WorkingDirectory='%s';"
+                "$s.IconLocation='%s';$s.Description='Facturation - Galerie Arcade';$s.Save()"
+                % (cible.replace("'", "''"), exe.replace("'", "''"),
+                   os.path.dirname(exe).replace("'", "''"), icone.replace("'", "''"))
+            )
+            subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass',
+                            '-Command', cmd], capture_output=True, timeout=30)
+    except Exception:
+        pass
+
+
+def journaliser_etape(base, nom, t0):
+    """Écrit le temps cumulé depuis le lancement (logs/startup.log)."""
+    try:
+        with open(os.path.join(base, 'logs', 'startup.log'), 'a', encoding='utf-8') as fh:
+            fh.write('%s : %.1fs\n' % (nom, time.time() - t0))
+    except Exception:
+        pass
+
+
 def main():
+    t0 = time.time()
+    ok, msg = verifier_os()
+    if not ok:
+        show_error(msg)
+        sys.exit(1)
+
     base = app_dir()
     os.environ['FACTURATION_RUN_DIR'] = base
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'facturation.settings')
     for folder in ('logs', 'media'):
         os.makedirs(os.path.join(base, folder), exist_ok=True)
 
+    threading.Thread(target=creer_raccourci, daemon=True).start()
+
+    if not verrou_application():
+        port = deja_en_cours()
+        if port:
+            open_app_window('http://127.0.0.1:%d' % port)
+        return
+
     code_dir = None
     try:
         code_dir = prepare_code()
+        journaliser_etape(base, 'code dechiffre', t0)
         run_migrations()
+        journaliser_etape(base, 'migrations faites', t0)
 
         port = DEFAULT_PORT
         server = None
@@ -268,10 +459,12 @@ def main():
         if server is None:
             print('Aucun port disponible')
             sys.exit(1)
+        journaliser_etape(base, 'serveur demarre (port %d)' % port, t0)
 
         local_url = 'http://127.0.0.1:%d' % port
         if wait_http(local_url):
             open_app_window(local_url)
+        journaliser_etape(base, 'navigateur ouvert', t0)
 
         if FROZEN:
             show_control_window(server, port, local_url)
@@ -303,6 +496,7 @@ def main():
 def show_control_window(server, port, local_url):
     try:
         import tkinter as tk
+        from tkinter import ttk
         from tkinter import font as tkfont
     except Exception:
         try:
@@ -313,9 +507,19 @@ def show_control_window(server, port, local_url):
         return
 
     ip = lan_ip()
+    browsers = detect_browsers()
+    cfg = charger_config()
+    navigateur_choisi = cfg.get('navigateur')
+
+    def navigateur_selectionne():
+        idx = combo.current()
+        if idx > 0:
+            nom, chemin, mode_app = browsers[idx - 1]
+            return (nom, chemin, mode_app)
+        return None
 
     def reopen():
-        open_app_window(local_url)
+        open_app_window(local_url, navigateur_selectionne())
 
     def stop():
         server.close()
@@ -327,9 +531,16 @@ def show_control_window(server, port, local_url):
         else:
             lbl_reseau.config(text='Cliquer sur "Autoriser" dans la fenêtre Windows', fg='#b71c1c')
 
+    def sur_choix_navigateur(event=None):
+        sel = navigateur_selectionne()
+        if sel:
+            sauver_config({'navigateur': sel[1]})
+        else:
+            sauver_config({})
+
     root = tk.Tk()
     root.title('Facturation — Application')
-    root.geometry('360x230')
+    root.geometry('380x265')
     root.resizable(False, False)
     for candidate in (
         os.path.join(app_dir(), 'icone.ico'),
@@ -347,11 +558,11 @@ def show_control_window(server, port, local_url):
     lbl_font = tkfont.Font(family='Segoe UI', size=10)
     small_font = tkfont.Font(family='Segoe UI', size=9)
 
-    tk.Label(root, text='Facturation', font=title_font, fg='#0d3c8a').pack(pady=(16, 2))
+    tk.Label(root, text='Facturation', font=title_font, fg='#0d3c8a').pack(pady=(14, 2))
     tk.Label(root, text='Application lancée en arrière-plan.', font=small_font, fg='#8a9aaa').pack()
 
     row1 = tk.Frame(root)
-    row1.pack(pady=(12, 0))
+    row1.pack(pady=(10, 0))
     tk.Label(row1, text='Ce PC : ', font=lbl_font).pack(side='left')
     tk.Label(row1, text=local_url, font=lbl_font, fg='#0d3c8a', cursor='hand2').pack(side='left')
 
@@ -361,8 +572,23 @@ def show_control_window(server, port, local_url):
     lbl_reseau = tk.Label(row2, text='http://%s:%d' % (ip, port), font=lbl_font, fg='#0d3c8a')
     lbl_reseau.pack(side='left')
 
+    noms = ['Par défaut (Windows)'] + [b[0] for b in browsers]
+    def index_navigateur():
+        for i, (nom, chemin, _) in enumerate(browsers):
+            if chemin == navigateur_choisi:
+                return i + 1
+        return 0
+
+    row3 = tk.Frame(root)
+    row3.pack(pady=(4, 0))
+    tk.Label(row3, text='Navigateur : ', font=lbl_font).pack(side='left')
+    combo = ttk.Combobox(row3, values=noms, state='readonly', width=24)
+    combo.current(index_navigateur())
+    combo.pack(side='left')
+    combo.bind('<<ComboboxSelected>>', sur_choix_navigateur)
+
     btns = tk.Frame(root)
-    btns.pack(pady=12)
+    btns.pack(pady=(10, 8))
     tk.Button(btns, text='Ouvrir', command=reopen, width=12,
               bg='#0d3c8a', fg='white', relief='flat', font=lbl_font).pack(side='left', padx=4)
     tk.Button(btns, text='Autoriser réseau', command=firewall, width=16,

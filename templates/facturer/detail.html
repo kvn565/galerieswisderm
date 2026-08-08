@@ -225,7 +225,7 @@
                             <!-- Stock actuel -->
                             <td class="text-center small" data-stock-id="{{ ligne.produit.pk|default:'0' }}">
                                 {% if ligne.produit %}
-                                    {{ ligne.produit.stock_disponible|stock3 }}
+                                    {{ ligne.produit.stock_projete|stock3 }}
                                 {% else %}
                                     —
                                 {% endif %}

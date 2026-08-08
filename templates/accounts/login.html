@@ -181,6 +181,21 @@
         @keyframes spin { to { transform: rotate(360deg); } }
 
         .form-check-label { font-size:0.83rem; color:#5a6a7a; }
+
+        /* Case anti-robot : rendu natif garanti (fonctionne même sans
+           Bootstrap/CDN) — la case affiche toujours une coche visible. */
+        #robotContainer .form-check-input {
+            -webkit-appearance: checkbox !important;
+            appearance: checkbox !important;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            margin: 0 10px 0 0;
+            vertical-align: middle;
+        }
+        #robotContainer .form-check-label { cursor: pointer; user-select: none; }
+        #robotContainer { cursor: pointer; }
+
         .setup-link {
             margin-top:24px;
             text-align:center;
@@ -269,10 +284,10 @@
             </div>
 
             <!-- Protection Anti-Robot -->
-            <div class="mb-4 border p-3 rounded-3 bg-light" id="robotContainer">
+            <div class="mb-4 border p-3 rounded-3 bg-light" id="robotContainer" onclick="toggleRobot(event)">
                 <div class="form-check">
                     {{ form.not_a_robot }}
-                    <label class="form-check-label fw-medium">
+                    <label class="form-check-label fw-medium" for="id_not_a_robot">
                         ✅ Je ne suis pas un robot
                     </label>
                 </div>
@@ -307,28 +322,45 @@ function togglePassword() {
     }
 }
 
-// Anti-Robot avec cercle de chargement de 2 secondes
-document.addEventListener('DOMContentLoaded', function() {
-    const checkbox = document.querySelector('input[name="not_a_robot"]');
+// Anti-Robot : cocher la case → cercle de chargement 2 s → le champ
+// disparaît → le bouton « Se connecter » se déverrouille.
+let robotVerified = false;
+
+function startRobotVerification() {
+    const checkbox = document.getElementById('id_not_a_robot');
     const container = document.getElementById('robotContainer');
     const submitBtn = document.getElementById('submitBtn');
     const spinner = document.getElementById('spinner');
     const btnText = document.getElementById('btnText');
+    if (!checkbox || !checkbox.checked || robotVerified) return;
+    submitBtn.disabled = true;
+    spinner.style.display = 'inline-block';
+    btnText.textContent = 'Vérification...';
+    setTimeout(function() {
+        container.style.display = 'none';   // Le champ disparaît
+        spinner.style.display = 'none';
+        btnText.textContent = 'Se connecter';
+        submitBtn.disabled = false;         // Bouton débloqué
+        robotVerified = true;
+    }, 2000);
+}
 
-    checkbox.addEventListener('change', function() {
-        if (this.checked) {
-            // Afficher le cercle pendant 2 secondes
-            spinner.style.display = 'inline-block';
-            btnText.textContent = 'Vérification...';
+// Toute la zone (texte + encadré) coche la case et lance la vérification.
+function toggleRobot(event) {
+    if (event && event.target && event.target.type === 'checkbox') return; // déjà géré par la case
+    const box = document.getElementById('id_not_a_robot');
+    if (!box) return;
+    box.checked = true;
+    startRobotVerification();
+}
 
-            setTimeout(() => {
-                container.style.display = 'none';   // Le champ disparaît
-                spinner.style.display = 'none';
-                btnText.textContent = 'Se connecter';
-                submitBtn.disabled = false;         // Bouton débloqué
-            }, 2000);
-        }
-    });
+document.addEventListener('DOMContentLoaded', function() {
+    const box = document.getElementById('id_not_a_robot');
+    if (box) {
+        box.addEventListener('change', function() {
+            if (this.checked) startRobotVerification();
+        });
+    }
 });
 
 // Spinner lors de la soumission du formulaire

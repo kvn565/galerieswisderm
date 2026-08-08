@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modifier platinum PRO — SWISDERM-CAMPANY</title>
+
+    <!-- Google Fonts: Inter & Outfit pour un look moderne -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap 5 -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary:      #0f172a; /* Slate 900 */
+            --primary-light:#1e293b; /* Slate 800 */
+            --accent:       #c9a84c; /* Gold */
+            --accent-light: #e8c97a;
+            --success:      #10b981;
+            --danger:       #ef4444;
+            --warning:      #f59e0b;
+            --info:         #3b82f6;
+            --bg-body:      #f8fafc;
+            --bg-card:      #ffffff;
+            --text-main:    #334155;
+            --text-muted:   #64748b;
+            --sidebar-width: 260px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-body);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .logo-title {
+            font-family: 'Outfit', sans-serif;
+        }
+
+        /* ── SIDEBAR MODERNE ── */
+        .sidebar {
+            position: fixed; top: 0; left: 0;
+            width: var(--sidebar-width); height: 100vh;
+            background: var(--primary);
+            display: flex; flex-direction: column;
+            z-index: 1050;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .sidebar-backdrop {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1040;
+        }
+        body.sidebar-open .sidebar-backdrop { display: block; }
+
+        .sidebar-toggle {
+            background: none; border: none;
+            font-size: 1.4rem; color: var(--primary);
+            padding: 4px 8px; line-height: 1;
+        }
+        .sidebar-toggle:hover { color: var(--accent); }
+
+        .sidebar-logo {
+            padding: 30px 24px;
+            text-align: center;
+        }
+        .logo-badge {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: rgba(201,168,76,0.1);
+            border: 1px solid rgba(201,168,76,0.2);
+            border-radius: 100px;
+            padding: 4px 12px;
+            margin-bottom: 15px;
+        }
+        .logo-badge span {
+            color: var(--accent);
+            font-size: 0.65rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+        .logo-title {
+            color: #fff;
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        .logo-sub {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-weight: 400;
+        }
+
+        .sidebar-nav { 
+            flex: 1; 
+            padding: 10px 16px; 
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.1) transparent;
+        }
+
+        .nav-section {
+            padding: 20px 12px 8px;
+            color: rgba(255,255,255,0.3);
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .nav-link-item {
+            display: flex; align-items: center; gap: 12px;
+            padding: 12px 16px;
+            color: rgba(255,255,255,0.6);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            border-radius: 10px;
+            margin-bottom: 4px;
+            transition: all 0.2s;
+        }
+        .nav-link-item:hover {
+            color: #fff;
+            background: rgba(255,255,255,0.05);
+        }
+        .nav-link-item.active {
+            color: #fff;
+            background: var(--accent);
+            box-shadow: 0 4px 12px rgba(201,168,76,0.25);
+        }
+        .nav-link-item i { font-size: 1.1rem; }
+
+        .sidebar-footer {
+            padding: 20px;
+            background: rgba(0,0,0,0.1);
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+        .user-info { display: flex; align-items: center; gap: 12px; }
+        .user-avatar {
+            width: 40px; height: 40px; border-radius: 12px;
+            background: var(--accent);
+            color: var(--primary);
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 0.9rem;
+        }
+        .user-name { color: #fff; font-size: 0.85rem; font-weight: 600; line-height: 1.2; }
+        .user-role { color: var(--accent); font-size: 0.7rem; font-weight: 500; }
+
+        /* ── TOPBAR GLASSMORPHISM ── */
+        .main-content {
+            margin-left: var(--sidebar-width);
+            min-height: 100vh;
+            transition: all 0.3s;
+        }
+
+        .topbar {
+            height: 70px;
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+            padding: 0 30px;
+            display: flex; align-items: center; justify-content: space-between;
+            position: sticky; top: 0; z-index: 1000;
+        }
+
+        .topbar-badge {
+            background: #f1f5f9;
+            padding: 6px 14px;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--primary);
+            display: flex; align-items: center; gap: 6px;
+        }
+        .topbar-badge i { color: var(--accent); }
+
+        .breadcrumb-item { font-size: 0.85rem; color: var(--text-muted); }
+        .breadcrumb-item a { color: var(--text-muted); text-decoration: none; }
+        .breadcrumb-item.active { color: var(--primary); font-weight: 600; }
+
+        /* ── PAGE CONTENT ── */
+        .page-content { padding: 30px; }
+
+        .page-header {
+            margin-bottom: 30px;
+            display: flex; justify-content: space-between; align-items: flex-end;
+        }
+        .page-title {
+            font-size: 1.75rem; font-weight: 700; color: var(--primary);
+            margin-bottom: 5px;
+        }
+        .page-subtitle { color: var(--text-muted); font-size: 0.9rem; }
+
+        /* ── CARDS MODERNES ── */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid rgba(226, 232, 240, 0.6);
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card-header {
+            padding: 20px 24px;
+            background: transparent;
+            border-bottom: 1px solid #f1f5f9;
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        /* ── STAT CARDS ── */
+        .stat-card {
+            padding: 24px;
+            display: flex; align-items: center; gap: 20px;
+        }
+        .stat-icon {
+            width: 56px; height: 56px; border-radius: 16px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.5rem;
+        }
+        .stat-icon.primary { background: #eff6ff; color: #2563eb; }
+        .stat-icon.success { background: #ecfdf5; color: #059669; }
+        .stat-icon.warning { background: #fffbeb; color: #d97706; }
+        .stat-icon.danger  { background: #fef2f2; color: #dc2626; }
+        .stat-icon.accent  { background: rgba(201,168,76,0.1); color: var(--accent); }
+
+        .stat-value { font-size: 1.8rem; font-weight: 700; color: var(--primary); }
+        .stat-label { font-size: 0.85rem; color: var(--text-muted); font-weight: 500; }
+
+        /* ── TABLES ── */
+        .table thead th {
+            background: #f8fafc;
+            text-transform: uppercase;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            padding: 15px 20px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .table td { padding: 15px 20px; vertical-align: middle; border-bottom: 1px solid #f1f5f9; }
+
+        /* ── BUTTONS ── */
+        .btn {
+            border-radius: 10px;
+            padding: 10px 20px;
+            font-weight: 600;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+        .btn-primary { background: var(--primary); border: none; }
+        .btn-primary:hover { background: var(--primary-light); transform: translateY(-1px); }
+        .btn-accent { background: var(--accent); color: var(--primary); border: none; }
+        .btn-accent:hover { background: var(--accent-light); transform: translateY(-1px); }
+
+        /* ── BOUTON PARTAGER ── */
+        .btn-share {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #fff; border: none; border-radius: 10px;
+            padding: 9px 16px; font-weight: 600; font-size: 0.85rem;
+            font-family: 'Inter', sans-serif; cursor: pointer;
+            transition: all 0.2s; box-shadow: 0 4px 10px rgba(16, 185, 129, 0.25);
+        }
+        .btn-share:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(16, 185, 129, 0.35); }
+        .btn-share:active { transform: translateY(0); }
+        .btn-share i { font-size: 1.05rem; }
+
+        /* ── MESSAGES ── */
+        .toast-container { position: fixed; top: 85px; right: 20px; z-index: 2000; }
+        .modern-toast {
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px 20px;
+            margin-bottom: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            display: flex; align-items: center; gap: 15px;
+            border-left: 5px solid var(--accent);
+            min-width: 300px;
+            animation: slideIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* ── SCROLLBAR ── */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* ── RESPONSIVE ── */
+        @media (max-width: 991.98px) {
+            .sidebar { transform: translateX(-100%); }
+            body.sidebar-open .sidebar { transform: translateX(0); }
+            .main-content { margin-left: 0; }
+            .page-content { padding: 16px; }
+            .topbar { padding: 0 14px; flex-wrap: wrap; gap: 8px; height: auto; min-height: 70px; padding-top: 10px; padding-bottom: 10px; }
+            .page-header { flex-direction: column; align-items: flex-start; gap: 12px; }
+            .toast-container { left: 12px; right: 12px; }
+            .modern-toast { min-width: 0; }
+        }
+    </style>
+
+    
+</head>
+<body>
+
+<!-- ╔═ SIDEBAR ═══════════════════════════════════════ -->
+<div class="sidebar">
+    <div class="sidebar-logo">
+        <div class="logo-badge">
+            <i class="bi bi-shield-check"></i>
+            <span>Administration</span>
+        </div>
+        <div class="logo-title">SWISDERM-CAMPANY</div>
+        <div class="logo-sub">Tableau de bord global</div>
+    </div>
+
+    <nav class="sidebar-nav">
+        <div class="nav-section">Vue d'ensemble</div>
+        <a href="/superadmin/" class="nav-link-item ">
+            <i class="bi bi-grid-1x2-fill"></i> Tableau de bord
+        </a>
+
+        <div class="nav-section">Société</div>
+        <a href="/superadmin/societes/gestion/" class="nav-link-item ">
+            <i class="bi bi-sliders2"></i> Configuration société
+        </a>
+
+        <div class="nav-section">Utilisateurs</div>
+        <a href="/superadmin/utilisateurs/" class="nav-link-item ">
+            <i class="bi bi-people-fill"></i> Comptes utilisateurs
+        </a>
+
+        <div class="nav-section">Application</div>
+        <a href="/superadmin/configuration/" class="nav-link-item ">
+            <i class="bi bi-gear-wide-connected"></i> Configuration générale
+        </a>
+
+        <div class="nav-section">Forfaits</div>
+        <a href="/superadmin/packages/" class="nav-link-item active">
+            <i class="bi bi-box-seam"></i> Packages
+        </a>
+
+        <div class="nav-section">Factures</div>
+        <a href="/superadmin/import-factures/" class="nav-link-item ">
+            <i class="bi bi-upload"></i> Import Excel
+        </a>
+        <a href="/superadmin/import-factures/liste/" class="nav-link-item ">
+            <i class="bi bi-files"></i> Factures importées
+        </a>
+
+        <div class="nav-section">Données</div>
+        <a href="/superadmin/export-donnees/" class="nav-link-item ">
+            <i class="bi bi-file-earmark-excel"></i> Exporter (Excel)
+        </a>
+
+        <div class="nav-section">Monitoring Stocks</div>
+        <a href="/superadmin/transactions/entrees/" class="nav-link-item ">
+            <i class="bi bi-box-arrow-in-down"></i> Suivi des Entrées
+        </a>
+        <a href="/superadmin/transactions/sorties/" class="nav-link-item ">
+            <i class="bi bi-box-arrow-up"></i> Suivi des Sorties
+        </a>
+
+        <div class="nav-section">Maintenance</div>
+        <a href="/superadmin/backup/" class="nav-link-item ">
+            <i class="bi bi-cloud-arrow-down-fill"></i> Sauvegardes
+        </a>
+        <a href="/superadmin/reinitialisation/" class="nav-link-item " style="color:rgba(239, 68, 68, 0.8);">
+            <i class="bi bi-exclamation-octagon-fill"></i> Réinitialisation
+        </a>
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="user-info">
+            <div class="user-avatar">AS</div>
+            <div>
+                <div class="user-name text-truncate" style="max-width: 150px;">Administrateur Système Super</div>
+                <div class="user-role">Super Administrateur</div>
+            </div>
+        </div>
+        <a href="/accounts/logout/" class="nav-link-item mt-3 p-0" style="font-size: 0.8rem; color: #ef4444;">
+            <i class="bi bi-power me-2"></i> Déconnexion
+        </a>
+    </div>
+</div>
+
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+<!-- ╔═ MAIN CONTENT ═══════════════════════════════════════ -->
+<div class="main-content">
+    <header class="topbar">
+        <div class="topbar-left d-flex align-items-center">
+            <button class="sidebar-toggle d-lg-none" type="button" id="sidebarToggle" aria-label="Ouvrir le menu">
+                <i class="bi bi-list"></i>
+            </button>
+            <div class="topbar-badge ms-2">
+                <i class="bi bi-patch-check-fill"></i>
+                Session Sécurisée
+            </div>
+            <nav aria-label="breadcrumb" class="ms-4 d-none d-md-block">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="/superadmin/">Accueil</a></li>
+                    
+                </ol>
+            </nav>
+        </div>
+
+        <div class="d-flex align-items-center gap-4">
+            <button type="button" class="btn-share" id="btnPartager"
+                    data-share-text="Découvre cette page !" title="Partager cette page">
+                <i class="bi bi-share"></i> Partager
+            </button>
+            <div class="text-end d-none d-sm-block">
+                <div style="font-size: 0.85rem; font-weight: 600;">samedi 08 août 2026</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted);">14:18</div>
+            </div>
+        </div>
+    </header>
+
+    <main class="page-content">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">Modifier platinum PRO</h1>
+                <p class="page-subtitle">Le prix HT de chaque option est prédéfini ici ; la réduction est calculée automatiquement par rapport au prix catalogue. Pour une option de mise à niveau (upgrade), le prix HT est la différence entre le package cible et le package inférieur de référence.</p>
+            </div>
+            <div class="page-actions">
+                
+            </div>
+        </div>
+
+        
+
+<div class="card shadow-sm">
+    <div class="card-body p-4">
+        <form id="package-form">
+
+            <input type="hidden" name="csrfmiddlewaretoken" value="IQAzcXLw3i2t1cPmtwhARMOL5k3uuC7rftYRBfO8BXuDQn71REJK8V1ikuW6XkUp">
+
+            <!-- ══ Infos package ══ -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-7">
+                    <label class="form-label fw-semibold">Nom du package *</label>
+                    <input type="text" class="form-control" id="pkg-nom"
+                           value="platinum PRO" placeholder="Ex : SUPREME" required>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="pkg-actif"
+                               checked>
+                        <label class="form-check-label" for="pkg-actif">Package actif</label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold">Description</label>
+                    <textarea class="form-control" id="pkg-desc" rows="2"
+                              placeholder="Description courte du package">Package par défaut importé depuis galeriearcades.xlsx.</textarea>
+                </div>
+            </div>
+
+            <!-- ══ Options ══ -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-list-check me-2"></i>Options du package</h6>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btn-add-option">
+                    <i class="bi bi-plus-lg me-1"></i> Ajouter une option
+                </button>
+            </div>
+
+            <div id="options-container"></div>
+
+            <div id="options-empty" class="text-center text-muted border rounded-3 py-4">
+                <i class="bi bi-box d-block mb-2 fs-4"></i>
+                Aucune option. Cliquez sur « Ajouter une option ».
+            </div>
+
+            <div class="mt-5 pt-4 border-top d-flex justify-content-end gap-3">
+                <a href="/superadmin/packages/" class="btn btn-outline-secondary px-4">
+                    <i class="bi bi-arrow-left me-1"></i> Retour
+                </a>
+                <button type="submit" class="btn btn-accent px-4">
+                    <i class="bi bi-save me-2"></i>Enregistrer le package
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+const OPTIONS_JSON = [{"id": 65, "libelle": "28 SFACTORS", "prix_ht": 9750000.0, "actif": true, "est_upgrade": false, "package_reference_id": null, "lignes": [{"id": 78, "produit_id": 17, "code": "SFACTOR", "quantite": 28.0}]}, {"id": 66, "libelle": "22 SFactors + 1SHYDRO=2400000", "prix_ht": 9880000.0, "actif": true, "est_upgrade": false, "package_reference_id": null, "lignes": [{"id": 79, "produit_id": 17, "code": "SFACTOR", "quantite": 22.0}, {"id": 80, "produit_id": 18, "code": "SHYDRO", "quantite": 1.0}]}, {"id": 96, "libelle": "Mise a niveau GOLD -> platinum PRO", "prix_ht": 4550000.0, "actif": true, "est_upgrade": true, "package_reference_id": 6, "lignes": [{"id": 120, "produit_id": 25, "code": "SFACTOR", "quantite": 14.0}]}];
+const PRODUITS = [
+    
+    {id: 21, code: "ATX1", designation: "2 pieces de 3capsules de SXTRACAFFE", prix: 455000},
+    
+    {id: 19, code: "3SXTRACAFFE", designation: "3SXTRACAFFE", prix: 455000},
+    
+    {id: 20, code: "HTL", designation: "HTL", prix: 455000},
+    
+    {id: 17, code: "SFACTOR", designation: "SFACTOR", prix: 455000},
+    
+    {id: 18, code: "SHYDRO", designation: "SHYDRO", prix: 2400000},
+    
+];
+const PRIX_PAR_PRODUIT = {};
+PRODUITS.forEach(p => { PRIX_PAR_PRODUIT[p.id] = p.prix || 0; });
+// Résout un produit vers son id dans le mode courant : par id si trouvé,
+// sinon par code (les produits liés aux packages existent à l'identique
+// dans chaque mode — même code, stock différent).
+function resoudreLigne(l) {
+    const qte = l.qte != null ? l.qte : l.quantite;
+    if (PRODUITS.find(x => String(x.id) === String(l.produitId))) {
+        return {produitId: String(l.produitId), qte: qte};
+    }
+    if (l.code) {
+        const p = PRODUITS.find(x => String(x.code) === String(l.code));
+        if (p) return {produitId: String(p.id), qte: qte};
+    }
+    return {produitId: String(l.produitId), qte: qte};
+}
+const PACKAGES_REF = [{"id": 3, "nom": "supreme", "position": 1, "prix": 22100000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 66.0}], "options": [{"id": 85, "libelle": "66 SFACTORS", "prix": 22100000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 66.0}]}, {"id": 86, "libelle": "60 SFACTORS + SHYDRO=2400000", "prix": 22230000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 60.0}, {"produit_id": 18, "code": "SHYDRO", "designation": "SHYDRO", "quantite": 1.0}]}, {"id": 87, "libelle": "198 SXTRACAFFE", "prix": 22100000.0, "lignes": [{"produit_id": 19, "code": "3SXTRACAFFE", "designation": "3SXTRACAFFE", "quantite": 66.0}]}, {"id": 88, "libelle": "64 Sfactors+HTL+ 2 piece de 3capsule de 3SXTRACAFFE", "prix": 22100000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 64.0}, {"produit_id": 20, "code": "HTL", "designation": "HTL", "quantite": 1.0}, {"produit_id": 21, "code": "ATX1", "designation": "2 pieces de 3capsules de SXTRACAFFE", "quantite": 1.0}]}]}, {"id": 4, "nom": "platinum VIP", "position": 2, "prix": 14950000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 42.0}], "options": [{"id": 64, "libelle": "42 SFACTORS", "prix": 14950000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 42.0}]}]}, {"id": 5, "nom": "platinum PRO", "position": 3, "prix": 9750000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 28.0}], "options": [{"id": 65, "libelle": "28 SFACTORS", "prix": 9750000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 28.0}]}, {"id": 66, "libelle": "22 SFactors + 1SHYDRO=2400000", "prix": 9880000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 22.0}, {"produit_id": 18, "code": "SHYDRO", "designation": "SHYDRO", "quantite": 1.0}]}]}, {"id": 6, "nom": "gold", "position": 4, "prix": 5200000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 14.0}], "options": [{"id": 67, "libelle": "14 SFACTOR", "prix": 5200000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 14.0}]}, {"id": 68, "libelle": "8  SFACTORS + 1 SHYDRO=2400000", "prix": 5330000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 8.0}, {"produit_id": 18, "code": "SHYDRO", "designation": "SHYDRO", "quantite": 1.0}]}]}, {"id": 7, "nom": "silver", "position": 5, "prix": 2275000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 6.0}], "options": [{"id": 69, "libelle": "6 SFACTORS", "prix": 2275000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 6.0}]}, {"id": 70, "libelle": "18 SXTRACAFFE=6 * 3 SXTRACAFFE", "prix": 2275000.0, "lignes": [{"produit_id": 19, "code": "3SXTRACAFFE", "designation": "3SXTRACAFFE", "quantite": 6.0}]}, {"id": 71, "libelle": "1SHYDRO", "prix": 2400000.0, "lignes": [{"produit_id": 18, "code": "SHYDRO", "designation": "SHYDRO", "quantite": 1.0}]}]}, {"id": 9, "nom": "Business", "position": 6, "prix": 1650000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 4.0}], "options": [{"id": 74, "libelle": "4 SFACTORS", "prix": 1650000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 4.0}]}]}, {"id": 8, "nom": "BRONZE", "position": 7, "prix": 910000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 2.0}], "options": [{"id": 83, "libelle": "2 SFACTORS", "prix": 910000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 2.0}]}, {"id": 84, "libelle": "1HTL +2pieces de 3capsules deSXTRACAFFE", "prix": 910000.0, "lignes": [{"produit_id": 20, "code": "HTL", "designation": "HTL", "quantite": 1.0}, {"produit_id": 21, "code": "ATX1", "designation": "2 pieces de 3capsules de SXTRACAFFE", "quantite": 1.0}]}]}, {"id": 10, "nom": "Fast start", "position": 8, "prix": 455000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 1.0}], "options": [{"id": 75, "libelle": "1SFACTOR", "prix": 455000.0, "lignes": [{"produit_id": 17, "code": "SFACTOR", "designation": "SFACTOR", "quantite": 1.0}]}, {"id": 76, "libelle": "3 SXTRACAFFE", "prix": 455000.0, "lignes": [{"produit_id": 19, "code": "3SXTRACAFFE", "designation": "3SXTRACAFFE", "quantite": 1.0}]}]}];
+const PKG_ID = 5;
+const SAVE_URL = "/superadmin/packages/5/enregistrer/";
+const LIST_URL = "/superadmin/packages/";
+
+let compoCounter = 0;
+
+function refPrix(card) {
+    const refId = card.querySelector('.opt-reference')?.value;
+    const ref = PACKAGES_REF.find(x => String(x.id) === String(refId));
+    if (!ref) return 0;
+    const compoId = card.querySelector('.opt-ref-compo')?.value;
+    if (compoId && ref.options) {
+        const o = ref.options.find(x => String(x.id) === String(compoId));
+        if (o && o.prix) return o.prix;
+    }
+    return ref.prix || 0;
+}
+
+function referenceOptions(selected) {
+    let html = '<option value="">— Package inférieur de référence —</option>';
+    const targetPos = PKG_ID !== null
+        ? (PACKAGES_REF.find(x => String(x.id) === String(PKG_ID)) || {}).position
+        : null;
+    PACKAGES_REF.forEach(p => {
+        if (PKG_ID !== null && String(p.id) === String(PKG_ID)) return;
+        const isSelected = String(p.id) === String(selected);
+        // N'affiche que des packages inférieurs (position plus grande =
+        // package plus petit). L'option déjà sélectionnée est conservée.
+        if (!isSelected && targetPos != null && (p.position == null || p.position <= targetPos)) return;
+        const sel = isSelected ? ' selected' : '';
+        html += `<option value="${p.id}"${sel}>${p.nom} (${fmt(Math.round(p.prix))} BIF)</option>`;
+    });
+    return html;
+}
+
+function ciblePrix(optionCard) {
+    // Prix de la composition cible choisie ; sinon de la première option
+    // non-upgrade et active du formulaire ; en dernier recours, prix de
+    // l'option principale du package édité (en base).
+    const sel = optionCard.querySelector('.opt-cible-compo')?.value;
+    if (sel) {
+        const c = document.querySelector(`#options-container .card[data-compo-key="${sel}"]`);
+        if (c) {
+            const v = parseFloat(c.querySelector('.opt-prix').value);
+            if (!isNaN(v)) return v;
+        }
+    }
+    for (const c of cartesCible()) {
+        if (c === optionCard) continue;
+        const v = parseFloat(c.querySelector('.opt-prix').value);
+        if (!isNaN(v)) return v;
+    }
+    // Repli : prix de l'option principale du package édité (en base), sinon 0.
+    if (PKG_ID !== null) {
+        const p = PACKAGES_REF.find(x => String(x.id) === String(PKG_ID));
+        if (p && p.prix > 0) return p.prix;
+    }
+    return 0;
+}
+
+function majUpgrade(card) {
+    const estUpgrade = card.querySelector('.opt-upgrade').checked;
+    const refId = card.querySelector('.opt-reference')?.value;
+    const panel = card.querySelector('.upgrade-panel');
+    const prixInput = card.querySelector('.opt-prix');
+    const prixLabel = card.querySelector('.opt-prix-label');
+    const autoPrix = card.querySelector('.opt-prix-auto');
+    const resume = card.querySelector('.opt-upgrade-resume');
+
+    // Un package doit conserver au moins une option normale (non-upgrade) :
+    // c'est elle qui fixe le prix de référence du package. Sinon les calculs
+    // d'upgrade et l'affichage du package retombent à zéro.
+    if (estUpgrade) {
+        const resteNormale = cartesCible().some(c => c !== card);
+        if (!resteNormale) {
+            alert('Impossible : un package doit conserver au moins une option normale (non-upgrade).\nCréez une nouvelle option pour la mise à niveau.');
+            card.querySelector('.opt-upgrade').checked = false;
+        }
+    }
+    const estUpgradeFinal = card.querySelector('.opt-upgrade').checked;
+
+    if (panel) panel.style.display = estUpgradeFinal ? 'block' : 'none';
+    if (prixInput) prixInput.readOnly = estUpgradeFinal;
+    if (prixLabel) prixLabel.textContent = estUpgradeFinal ? 'Prix HT (auto : cible − référence)' : 'Prix HT (prédéfini) *';
+
+    if (!estUpgradeFinal) {
+        if (autoPrix) autoPrix.value = '—';
+        if (resume) { resume.style.display = 'none'; resume.innerHTML = ''; }
+    } else if (!refId) {
+        if (autoPrix) autoPrix.value = '—';
+        if (resume) { resume.style.display = 'none'; resume.innerHTML = ''; }
+    }
+
+    if (estUpgradeFinal) {
+        populateRefCompo(card);
+        populateCibleCompo(card);
+    }
+
+    if (estUpgradeFinal && refId) {
+        // Remplissage automatique de la composition avec la différence de
+        // produits (cible − référence) si l'option n'a pas encore de produits.
+        const hasProduits = Array.from(card.querySelectorAll('.line-row')).some(
+            row => row.querySelector('.line-produit').value);
+        if (!hasProduits) {
+            remplirDifferenceUpgrade(card);
+            return;
+        }
+    }
+    recomputeOption(card);
+}
+
+function fmt(n) {
+    return new Intl.NumberFormat('fr-FR').format(n);
+}
+
+function produitNom(id) {
+    const p = PRODUITS.find(x => String(x.id) === String(id));
+    return p ? p.designation : '?';
+}
+
+function lireLignesCarte(c) {
+    const lignes = [];
+    c.querySelectorAll('.line-row').forEach(row => {
+        const produitId = row.querySelector('.line-produit').value;
+        const qte = parseFloat(row.querySelector('.line-qte').value) || 0;
+        if (produitId) lignes.push({produitId, qte});
+    });
+    return lignes;
+}
+
+function cartesCible() {
+    return Array.from(document.querySelectorAll('#options-container .card')).filter(c =>
+        !c.querySelector('.opt-upgrade')?.checked &&
+        c.querySelector('.opt-actif')?.checked !== false
+    );
+}
+
+function populateRefCompo(card) {
+    const sel = card.querySelector('.opt-ref-compo');
+    if (!sel) return;
+    const refId = card.querySelector('.opt-reference')?.value;
+    const ref = PACKAGES_REF.find(x => String(x.id) === String(refId));
+    const current = sel.value;
+    let html = '<option value="">— Première option —</option>';
+    ((ref && ref.options) || []).forEach(o => {
+        const s = String(current) === String(o.id) ? ' selected' : '';
+        const contenu = (o.lignes || []).map(l => `${l.quantite} × ${l.designation}`).join(' + ');
+        const suffixe = contenu ? ` — ${contenu}` : '';
+        html += `<option value="${o.id}"${s}>${o.libelle}${suffixe} (${fmt(Math.round(o.prix))} BIF)</option>`;
+    });
+    sel.innerHTML = html;
+}
+
+function populateCibleCompo(card) {
+    const sel = card.querySelector('.opt-cible-compo');
+    if (!sel) return;
+    const current = sel.value;
+    let html = '<option value="">— Première option —</option>';
+    cartesCible().forEach(c => {
+        if (c === card) return;
+        const lib = c.querySelector('.opt-libelle').value || 'Option';
+        const prix = parseFloat(c.querySelector('.opt-prix').value) || 0;
+        const contenu = lireLignesCarte(c).map(l => `${l.qte} × ${produitNom(l.produitId)}`).join(' + ');
+        const suffixe = contenu ? ` — ${contenu}` : '';
+        const s = String(current) === String(c.dataset.compoKey) ? ' selected' : '';
+        html += `<option value="${c.dataset.compoKey}"${s}>${lib}${suffixe} (${fmt(Math.round(prix))} BIF)</option>`;
+    });
+    sel.innerHTML = html;
+}
+
+function lignesCiblePackage(optionCard) {
+    // Lignes de la composition cible choisie ; sinon de la première option
+    // non-upgrade et active du formulaire.
+    const sel = optionCard.querySelector('.opt-cible-compo')?.value;
+    if (sel) {
+        const c = document.querySelector(`#options-container .card[data-compo-key="${sel}"]`);
+        if (c) return lireLignesCarte(c);
+    }
+    for (const c of cartesCible()) {
+        if (c === optionCard) continue;
+        return lireLignesCarte(c);
+    }
+    // Repli : lignes de l'option principale du package édité (en base).
+    if (PKG_ID !== null) {
+        const p = PACKAGES_REF.find(x => String(x.id) === String(PKG_ID));
+        if (p && p.lignes) {
+            return p.lignes.map(resoudreLigne);
+        }
+    }
+    return [];
+}
+
+function lignesReference(optionCard) {
+    const refId = optionCard.querySelector('.opt-reference')?.value;
+    const ref = PACKAGES_REF.find(x => String(x.id) === String(refId));
+    if (!ref) return [];
+    const compoId = optionCard.querySelector('.opt-ref-compo')?.value;
+    let opt = null;
+    if (compoId && ref.options) {
+        opt = ref.options.find(o => String(o.id) === String(compoId)) || null;
+    }
+    if (!opt) opt = (ref.options && ref.options[0]) || null;
+    const lignes = opt ? opt.lignes : (ref.lignes || []);
+    return lignes.map(resoudreLigne);
+}
+
+function differenceProduits(optionCard) {
+    // Différence de produits de même nature : composition cible choisie
+    // − composition du package de référence choisie.
+    // Les lignes sont normalisées vers les produits du mode courant (par code).
+    const cible = lignesCiblePackage(optionCard).map(resoudreLigne);
+    const refLignes = lignesReference(optionCard);
+    const diff = {};
+    cible.forEach(l => { diff[l.produitId] = (diff[l.produitId] || 0) + l.qte; });
+    refLignes.forEach(l => { diff[l.produitId] = (diff[l.produitId] || 0) - l.qte; });
+    return Object.entries(diff)
+        .filter(([, q]) => q > 0)
+        .map(([id, q]) => ({produitId: id, qte: q}));
+}
+
+function formatLignes(lignes) {
+    // Regroupe et met en forme des lignes : « 28 × SFACTOR + 1 × SHYDRO ».
+    const resolues = (lignes || []).map(resoudreLigne);
+    const agg = {};
+    resolues.forEach(l => { agg[l.produitId] = (agg[l.produitId] || 0) + l.qte; });
+    const entries = Object.entries(agg).filter(([, q]) => q !== 0);
+    return entries.length
+        ? entries.map(([id, q]) => `${q} × ${produitNom(id)}`).join(' + ')
+        : '—';
+}
+
+function remplirDifferenceUpgrade(card) {
+    const estUpgrade = card.querySelector('.opt-upgrade')?.checked;
+    const refId = card.querySelector('.opt-reference')?.value;
+    const linesContainer = card.querySelector('.lines-container');
+    if (!estUpgrade || !refId || !linesContainer) return;
+    populateRefCompo(card);
+    populateCibleCompo(card);
+    const diff = differenceProduits(card);
+    linesContainer.innerHTML = '';
+    if (diff.length === 0) {
+        linesContainer.appendChild(createLineTemplate(null, card));
+    } else {
+        diff.forEach(d => linesContainer.appendChild(
+            createLineTemplate({produit_id: d.produitId, quantite: d.qte}, card)
+        ));
+    }
+    card.dataset.lineCount = linesContainer.querySelectorAll('.line-row').length;
+    recomputeOption(card);
+}
+
+function produitOptions(selected) {
+    let html = '<option value="">— Produit —</option>';
+    PRODUITS.forEach(p => {
+        const sel = String(p.id) === String(selected) ? ' selected' : '';
+        html += `<option value="${p.id}"${sel}>${p.designation}</option>`;
+    });
+    return html;
+}
+
+function recomputeOption(card) {
+    let prixHt = parseFloat(card.querySelector('.opt-prix').value) || 0;
+
+    const lignes = [];
+    card.querySelectorAll('.line-row').forEach(row => {
+        const produitId = row.querySelector('.line-produit').value;
+        const qte = parseFloat(row.querySelector('.line-qte').value) || 0;
+        if (produitId) {
+            lignes.push({produitId, qte});
+        }
+    });
+
+    let catalogue = 0;
+    lignes.forEach(l => { catalogue += l.qte * (PRIX_PAR_PRODUIT[l.produitId] || 0); });
+
+    // ── Option d'upgrade : prix HT = prix cible − prix de référence ──
+    const estUpgrade = card.querySelector('.opt-upgrade')?.checked;
+    const prixInput = card.querySelector('.opt-prix');
+    const autoPrix = card.querySelector('.opt-prix-auto');
+    const resume = card.querySelector('.opt-upgrade-resume');
+    if (estUpgrade) {
+        const refId = card.querySelector('.opt-reference')?.value;
+        const ref = refId ? refPrix(card) : 0;
+        const cible = ciblePrix(card);
+        // Différence de produits réellement portée par l'option d'upgrade
+        // (remplie automatiquement par la différence cible − référence, puis
+        // modifiable librement par l'utilisateur).
+        const diff = lignes;
+        prixHt = Math.max(0, cible - ref);
+        if (prixInput) prixInput.value = prixHt;
+
+        if (autoPrix) autoPrix.value = refId ? `${fmt(prixHt)} BIF` : '—';
+
+        // Différence de nombre de produits + réduction sur les produits ajoutés
+        if (resume) {
+            if (!refId) {
+                resume.style.display = 'none';
+                resume.innerHTML = '';
+            } else {
+                // Différence de produits affichée en clair :
+                // composition cible − composition de référence = différence.
+                const cibleStr = formatLignes(lignesCiblePackage(card));
+                const refStr = formatLignes(lignesReference(card));
+                const diffStr = formatLignes(diff || []);
+                const diffProduits = diffStr;
+                let catalogueDiff = 0;
+                (diff || []).forEach(l => { catalogueDiff += l.qte * (PRIX_PAR_PRODUIT[l.produitId] || 0); });
+                const reductionUpgrade = Math.max(0, catalogueDiff - prixHt);
+                resume.style.display = 'block';
+                resume.innerHTML = `
+                    <div><strong>Différence de prix HT :</strong> ${fmt(cible)} − ${fmt(ref)} = <strong>${fmt(prixHt)} BIF</strong></div>
+                    <div><strong>Différence de produits :</strong> ${cibleStr} − ${refStr} = <strong>${diffProduits}</strong> → catalogue ${fmt(catalogueDiff)} BIF</div>
+                    <div><strong>Réduction :</strong> ${fmt(catalogueDiff)} − ${fmt(prixHt)} = <strong class="text-success">${fmt(reductionUpgrade)} BIF</strong></div>
+                `;
+            }
+        }
+    } else if (prixInput) {
+        prixHt = parseFloat(prixInput.value) || 0;
+        if (autoPrix) autoPrix.value = '—';
+        if (resume) { resume.style.display = 'none'; resume.innerHTML = ''; }
+    }
+
+    let main = null;
+    lignes.forEach(l => { if (!main || l.qte > main.qte) main = l; });
+
+    // Prix unitaire : (prix HT − valeur des produits additionnels) ÷ quantité
+    // du produit principal. Le prix des produits additionnels est retiré du
+    // total pour isoler le prix unitaire effectif du produit principal.
+    let unitaire = 0;
+    let detail = '';
+    if (main && main.qte > 0) {
+        let extraValue = 0;
+        lignes.forEach(l => {
+            if (l.produitId !== main.produitId) extraValue += (PRIX_PAR_PRODUIT[l.produitId] || 0);
+        });
+        if (extraValue > 0) {
+            detail = `${fmt(Math.round(prixHt))} − ${fmt(extraValue)} ÷ ${main.qte} = `;
+        }
+        unitaire = (prixHt - extraValue) / main.qte;
+    }
+
+    const reduction = catalogue - prixHt;
+
+    const champUnitaire = card.querySelector('.opt-unitaire');
+    if (champUnitaire) {
+        champUnitaire.value = main && main.qte > 0 ? `${fmt(Math.round(unitaire))} BIF` : '—';
+        champUnitaire.title = main && main.qte > 0 && detail ? detail + `${fmt(Math.round(unitaire))} BIF` : '';
+        champUnitaire.style.fontWeight = '600';
+    }
+    const champ = card.querySelector('.opt-reduction');
+    if (champ) {
+        champ.value = `${fmt(reduction)} BIF`;
+        champ.style.color = reduction > 0 ? 'var(--success)' : 'var(--text-muted)';
+        champ.style.fontWeight = '600';
+    }
+}
+
+function createLineTemplate(line, optionCard) {
+    const row = document.createElement('div');
+    row.className = 'row g-2 align-items-center';
+    // Normalise le produit vers le mode courant (par id, sinon par code).
+    const produitCourant = line ? resoudreLigne({produitId: line.produit_id, code: line.code, qte: line.quantite}) : null;
+    const prodSel = produitCourant ? String(produitCourant.produitId) : '';
+    const qte = (line && line.quantite) ? line.quantite : 1;
+    row.innerHTML = `
+        <div class="col-6 col-md-7">
+            <select class="form-select form-select-sm line-produit">${produitOptions(prodSel)}</select>
+        </div>
+        <div class="col-4 col-md-3">
+            <input type="number" step="any" min="0.001" class="form-control form-control-sm line-qte" value="${qte}">
+        </div>
+        <div class="col-2 col-md-2 text-end">
+            <button type="button" class="btn btn-sm btn-outline-danger line-remove" title="Retirer la ligne">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>`;
+    row.querySelector('.line-remove').addEventListener('click', () => {
+        row.remove();
+        optionCard.dataset.lineCount = optionCard.querySelectorAll('.line-row').length;
+        recomputeOption(optionCard);
+    });
+    row.querySelector('.line-produit').addEventListener('change', () => recomputeOption(optionCard));
+    row.querySelector('.line-qte').addEventListener('input', () => recomputeOption(optionCard));
+    const wrapper = document.createElement('div');
+    wrapper.className = 'line-row mb-2';
+    wrapper.dataset.lineId = (line && line.id) ? line.id : '';
+    wrapper.appendChild(row);
+    return wrapper;
+}
+
+function createOption(option) {
+    option = option || {};
+    const card = document.createElement('div');
+    card.className = 'card border mb-3';
+    card.style.borderLeft = '4px solid var(--accent)';
+
+    const header = document.createElement('div');
+    header.className = 'card-header bg-white d-flex justify-content-between align-items-center py-2';
+    header.innerHTML = `
+        <div class="d-flex gap-3 align-items-center">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input opt-actif" type="checkbox"
+                       ${option.actif === false ? '' : 'checked'}>
+                <label class="form-check-label small fw-semibold">Option active</label>
+            </div>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input opt-upgrade" type="checkbox"
+                       ${option.est_upgrade ? 'checked' : ''}>
+                <label class="form-check-label small fw-semibold text-primary">Mise à niveau (upgrade)</label>
+            </div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-danger opt-remove">
+            <i class="bi bi-trash me-1"></i> Supprimer
+        </button>`;
+
+    const body = document.createElement('div');
+    body.className = 'card-body py-3';
+    body.innerHTML = `
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Libellé de l'option *</label>
+                <input type="text" class="form-control opt-libelle"
+                       value="${option.libelle || ''}"
+                       placeholder="Ex : Création de vitrine arcade">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold opt-prix-label">Prix HT (prédéfini) *</label>
+                <input type="number" step="any" min="0" class="form-control opt-prix"
+                       value="${option.prix_ht ?? ''}"
+                       placeholder="0">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Prix unitaire (auto)</label>
+                <input type="text" class="form-control opt-unitaire bg-light" readonly
+                       value="" placeholder="—">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Réduction (auto)</label>
+                <input type="text" class="form-control opt-reduction bg-light" readonly
+                       value="" placeholder="—">
+            </div>
+            <div class="col-md-2 d-flex align-items-end justify-content-end">
+                <button type="button" class="btn btn-sm btn-outline-primary add-line">
+                    <i class="bi bi-plus-lg me-1"></i> Ligne produit
+                </button>
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold">Composition (produits du catalogue)</label>
+                <div class="lines-container"></div>
+            </div>
+            <div class="col-12">
+                <div class="upgrade-panel border rounded-3 bg-light p-3"
+                     style="display:${option.est_upgrade ? 'block' : 'none'};">
+                    <div class="row g-3 align-items-center">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Package inférieur de référence (déjà détenu)</label>
+                            <select class="form-select form-select-sm opt-reference">
+                                ${referenceOptions(option.package_reference_id)}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Composition du package inférieur</label>
+                            <select class="form-select form-select-sm opt-ref-compo"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Prix d'upgrade (auto)</label>
+                            <input type="text" class="form-control form-control-sm opt-prix-auto bg-light" readonly value="">
+                        </div>
+                    </div>
+                    <div class="row g-3 align-items-center mt-1">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Composition du package cible</label>
+                            <select class="form-select form-select-sm opt-cible-compo"></select>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="small text-muted">
+                                <i class="bi bi-arrow-up-circle me-1"></i>
+                                Prix HT = prix de la composition cible − prix de la composition de référence.<br>
+                                Réduction = (différence de produits × prix réel) − prix d'upgrade.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="opt-upgrade-resume small mt-2 p-2 border rounded-3 bg-white"
+                         style="display:none;"></div>
+                    <div class="d-flex gap-2 mt-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-diff-auto">
+                            <i class="bi bi-magic me-1"></i> Remplir avec la différence auto
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+
+    card.appendChild(header);
+    card.appendChild(body);
+
+    const linesContainer = body.querySelector('.lines-container');
+    (option.lignes || []).forEach(l => linesContainer.appendChild(createLineTemplate(l, card)));
+    if ((option.lignes || []).length === 0) {
+        linesContainer.appendChild(createLineTemplate(null, card));
+    }
+    card.dataset.lineCount = linesContainer.querySelectorAll('.line-row').length;
+    card.dataset.optionId = option.id || '';
+    card.dataset.compoKey = option.id ? 'opt_' + option.id : 'new_' + (++compoCounter);
+
+    card.querySelector('.opt-remove').addEventListener('click', () => card.remove());
+    card.querySelector('.opt-prix').addEventListener('input', () => {
+        container.querySelectorAll('.card').forEach(c => recomputeOption(c));
+    });
+    card.querySelector('.opt-upgrade').addEventListener('change', () => majUpgrade(card));
+    card.querySelector('.opt-reference')?.addEventListener('change', () => remplirDifferenceUpgrade(card));
+    card.querySelector('.opt-ref-compo')?.addEventListener('change', () => remplirDifferenceUpgrade(card));
+    card.querySelector('.opt-cible-compo')?.addEventListener('change', () => remplirDifferenceUpgrade(card));
+    card.querySelector('.btn-diff-auto')?.addEventListener('click', () => remplirDifferenceUpgrade(card));
+    card.querySelector('.opt-actif').addEventListener('change', () => {
+        container.querySelectorAll('.card').forEach(c => recomputeOption(c));
+    });
+    card.querySelector('.add-line').addEventListener('click', () => {
+        linesContainer.appendChild(createLineTemplate(null, card));
+    });
+
+    majUpgrade(card);
+    recomputeOption(card);
+    return card;
+}
+
+const container = document.getElementById('options-container');
+const emptyMsg = document.getElementById('options-empty');
+
+function refreshEmpty() {
+    const has = container.querySelectorAll('.card').length > 0;
+    emptyMsg.style.display = has ? 'none' : 'block';
+}
+
+function render() {
+    container.innerHTML = '';
+    (OPTIONS_JSON.length ? OPTIONS_JSON : [null]).forEach(o => container.appendChild(createOption(o)));
+    refreshEmpty();
+}
+render();
+
+document.getElementById('btn-add-option').addEventListener('click', () => {
+    container.appendChild(createOption(null));
+    refreshEmpty();
+});
+
+container.addEventListener('click', () => refreshEmpty());
+
+document.getElementById('package-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+
+    const nom = document.getElementById('pkg-nom').value.trim();
+    if (!nom) { alert('Le nom du package est obligatoire.'); return; }
+
+    const options = [];
+    let upgradeValide = true;
+    container.querySelectorAll('.card').forEach(card => {
+        const libelle = card.querySelector('.opt-libelle').value.trim();
+        const prixRaw = card.querySelector('.opt-prix').value;
+        const prixHt = prixRaw === '' ? 0 : parseFloat(prixRaw);
+
+        const estUpgrade = card.querySelector('.opt-upgrade').checked;
+        const refId = card.querySelector('.opt-reference')?.value || '';
+
+        if (estUpgrade) {
+            if (!refId) {
+                upgradeValide = false;
+                alert(`L'option « ${libelle || 'sans libellé'} » est une mise à niveau : choisissez le package inférieur de référence.`);
+                return;
+            }
+            if (PKG_ID !== null && String(refId) === String(PKG_ID)) {
+                upgradeValide = false;
+                alert(`L'option « ${libelle || 'sans libellé'} » ne peut pas référencer le package lui-même.`);
+                return;
+            }
+        }
+
+        const lignes = [];
+        card.querySelectorAll('.line-row').forEach(row => {
+            const produitId = row.querySelector('.line-produit').value;
+            const qte = parseFloat(row.querySelector('.line-qte').value);
+            if (produitId) {
+                lignes.push({id: row.dataset.lineId || null, produit_id: produitId, quantite: qte || 1});
+            }
+        });
+
+        if (libelle && prixHt >= 0) {
+            options.push({
+                id: card.dataset.optionId || null,
+                libelle: libelle,
+                prix_ht: prixHt,
+                actif: card.querySelector('.opt-actif').checked,
+                est_upgrade: estUpgrade,
+                package_reference_id: refId || null,
+                lignes: lignes,
+            });
+        }
+    });
+
+    if (!upgradeValide) return;
+
+    const btn = this.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Enregistrement…';
+
+    fetch(SAVE_URL, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+        },
+        body: JSON.stringify({
+            nom: nom,
+            description: document.getElementById('pkg-desc').value.trim(),
+            actif: document.getElementById('pkg-actif').checked,
+            options: options,
+        }),
+    })
+    .then(r => r.json().then(data => ({ok: r.ok, data})))
+    .then(({ok, data}) => {
+        if (ok) {
+            window.location.href = LIST_URL;
+        } else {
+            alert(data.error || 'Erreur serveur.');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-save me-2"></i>Enregistrer le package';
+        }
+    })
+    .catch(() => {
+        alert('Erreur réseau.');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-save me-2"></i>Enregistrer le package';
+    });
+});
+</script>
+
+    </main>
+</div>
+
+<!-- ╔═ NOTIFICATIONS ═════════════════════════════════════════════════ -->
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var toggleBtn = document.getElementById('sidebarToggle');
+    var backdrop = document.getElementById('sidebarBackdrop');
+    if (toggleBtn && backdrop) {
+        toggleBtn.addEventListener('click', function () {
+            document.body.classList.toggle('sidebar-open');
+        });
+        backdrop.addEventListener('click', function () {
+            document.body.classList.remove('sidebar-open');
+        });
+    }
+
+    const btnPartager = document.getElementById('btnPartager');
+    if (!btnPartager) return;
+
+    const titrePage  = document.title;
+    const textePartage = btnPartager.getAttribute('data-share-text') || 'Découvre cette page !';
+    const urlActuelle  = window.location.href;
+
+    // ── URL partageable : remplace localhost par l'IP du PC sur le réseau ──
+    const ipReseau = '192.168.1.97';
+    const hoteLocal = ['localhost', '127.0.0.1', '::1'];
+    let urlPartagee = urlActuelle;
+    if (ipReseau && hoteLocal.indexOf(window.location.hostname) !== -1) {
+        urlPartagee = window.location.protocol + '//' + ipReseau +
+                      (window.location.port ? ':' + window.location.port : '') +
+                      window.location.pathname + window.location.search;
+    }
+
+    // ── Affichage d'un toast de confirmation ──
+    function showShareToast(iconClass, titre, message) {
+        let container = document.querySelector('.toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.className = 'toast-container';
+            document.body.appendChild(container);
+        }
+        const toast = document.createElement('div');
+        toast.className = 'modern-toast';
+        toast.style.borderLeftColor = 'var(--success)';
+        toast.innerHTML = '<div style="width:30px;height:30px;border-radius:8px;background:#ecfdf5;color:#059669;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;"><i class="bi ' + iconClass + '"></i></div>' +
+            '<div><div style="font-weight:700;font-size:0.9rem;">' + titre + '</div>' +
+            '<div style="font-size:0.85rem;color:var(--text-muted);">' + message + '</div></div>' +
+            '<button onclick="this.parentElement.remove()" style="border:none;background:none;margin-left:auto;color:#cbd5e1;">✕</button>';
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.style.transition = 'all 0.4s';
+            toast.style.transform = 'translateX(120%)';
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 400);
+        }, 4000);
+    }
+
+    // ── Copie de secours (navigateurs anciens / HTTP) ──
+    function copierFallback(url) {
+        const zone = document.createElement('textarea');
+        zone.value = url;
+        zone.style.position = 'fixed';
+        zone.style.opacity = '0';
+        document.body.appendChild(zone);
+        zone.select();
+        try {
+            document.execCommand('copy');
+            showShareToast('bi-link-45deg', 'Lien copié !', 'Le lien de la page est dans votre presse-papier.');
+        } catch (e) {
+            showShareToast('bi-exclamation-triangle', 'Copie impossible', 'Copiez manuellement : ' + url);
+        }
+        document.body.removeChild(zone);
+    }
+
+    btnPartager.addEventListener('click', async function() {
+        // ── Mobile : API native navigator.share ──
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: titrePage,
+                    text:  textePartage,
+                    url:   urlPartagee,
+                });
+            } catch (err) {
+                if (err.name !== 'AbortError') {
+                    console.error('Erreur de partage :', err);
+                }
+            }
+            return;
+        }
+
+        // ── Ordinateur : copie dans le presse-papier ──
+        try {
+            await navigator.clipboard.writeText(urlPartagee);
+            showShareToast('bi-link-45deg', 'Lien copié !', 'Le lien de la page est dans votre presse-papier.');
+        } catch (err) {
+            copierFallback(urlPartagee);
+        }
+    });
+});
+</script>
+
+</body>
+</html>

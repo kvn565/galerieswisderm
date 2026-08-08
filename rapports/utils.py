@@ -257,3 +257,82 @@ def generer_excel(titre, colonnes, lignes, type_rapport,
     except Exception as e:
         print(f"[ERREUR EXCEL] {e}")
         raise
+
+
+def generer_excel_multi(titre, feuilles, type_rapport, date_debut=None, date_fin=None):
+    """Génère un fichier Excel avec plusieurs feuilles (ex: journal de caisse).
+
+    feuilles : liste de dicts
+        [{'nom': 'Factures', 'colonnes': [...], 'lignes': [...]}, ...]
+    """
+    dossier = creer_dossier('excel')
+    nom_fichier = f"{type_rapport}.xlsx"
+    chemin_complet = os.path.join(dossier, nom_fichier)
+
+    supprimer_ancien_fichier(chemin_complet)
+
+    try:
+        wb = Workbook()
+        wb.remove(wb.active)
+
+        titre_font    = Font(bold=True, size=13, color="374151")
+        periode_font  = Font(size=10, color="374151")
+        meta_font     = Font(size=9, italic=True, color="6b7280")
+        header_font   = Font(bold=True, color="FFFFFF")
+        header_fill   = PatternFill(start_color="374151", end_color="374151", fill_type="solid")
+
+        periode  = _formater_periode(date_debut, date_fin)
+        date_gen = timezone.now().strftime('%d/%m/%Y à %H:%M')
+
+        for section in feuilles:
+            nom_feuille = (section.get('nom') or 'Feuille')[:31]
+            ws = wb.create_sheet(title=nom_feuille)
+            colonnes = section['colonnes']
+            lignes   = section['lignes']
+            nb_cols  = len(colonnes)
+
+            ws.append([titre])
+            ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=nb_cols)
+            ws.cell(row=1, column=1).font = titre_font
+            ws.cell(row=1, column=1).alignment = Alignment(horizontal='left')
+            ws.row_dimensions[1].height = 20
+
+            ws.append([periode])
+            ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=nb_cols)
+            ws.cell(row=2, column=1).font = periode_font
+            ws.cell(row=2, column=1).alignment = Alignment(horizontal='left')
+
+            ws.append([f"Généré le : {date_gen}"])
+            ws.merge_cells(start_row=3, start_column=1, end_row=3, end_column=nb_cols)
+            ws.cell(row=3, column=1).font = meta_font
+            ws.cell(row=3, column=1).alignment = Alignment(horizontal='left')
+
+            ws.append([])
+
+            ws.append(colonnes)
+            for cell in ws[5]:
+                cell.font = header_font
+                cell.fill = header_fill
+                cell.alignment = Alignment(horizontal='center')
+
+            for ligne in lignes:
+                ws.append(ligne)
+
+            for column in ws.columns:
+                max_length = 0
+                column_letter = get_column_letter(column[0].column)
+                for cell in column:
+                    try:
+                        if len(str(cell.value or "")) > max_length:
+                            max_length = len(str(cell.value))
+                    except Exception:
+                        pass
+                adjusted_width = min(max_length + 3, 60)
+                ws.column_dimensions[column_letter].width = adjusted_width
+
+        wb.save(chemin_complet)
+        return f"rapports/excel/{nom_fichier}"
+
+    except Exception as e:
+        print(f"[ERREUR EXCEL] {e}")
+        raise

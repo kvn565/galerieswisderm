@@ -25,7 +25,9 @@ class FactureHeaderForm(forms.ModelForm):
             'motif_avoir',
             'bon_commande',
             'devise',
-            'mode_paiement'
+            'mode_paiement',
+            'compte_bancaire',
+            'nom_banque'
         ]
         widgets = {
             'date_facture': forms.DateInput(attrs={
@@ -53,7 +55,17 @@ class FactureHeaderForm(forms.ModelForm):
                 'placeholder': 'N° bon de commande (facultatif)'
             }),
             'devise': forms.Select(attrs={'class': 'form-select'}),
-            'mode_paiement': forms.Select(attrs={'class': 'form-select'}),
+            'mode_paiement': forms.Select(attrs={'class': 'form-select', 'id': 'id_mode_paiement'}),
+            'compte_bancaire': forms.TextInput(attrs={
+                'class': 'form-control',
+                'id': 'id_compte_bancaire',
+                'placeholder': 'Numéro de compte (ex: 701-12345-01)'
+            }),
+            'nom_banque': forms.TextInput(attrs={
+                'class': 'form-control',
+                'id': 'id_nom_banque',
+                'placeholder': 'Ex: Bancobu, Interbank, Ecobank...'
+            }),
         }
 
     def __init__(self, societe=None, *args, **kwargs):
@@ -136,6 +148,13 @@ class FactureHeaderForm(forms.ModelForm):
                     "Une facture est déjà en attente d'envoi à l'OBR. "
                     "Vous devez d'abord l'envoyer ou l'annuler avant d'en créer une nouvelle."
                 )
+
+        mode_paiement = cleaned_data.get('mode_paiement')
+        compte = cleaned_data.get('compte_bancaire')
+        if mode_paiement == 'BANQUE' and not compte:
+            self.add_error('compte_bancaire', "Le compte bancaire est obligatoire pour un paiement par banque.")
+        if mode_paiement == 'BANQUE' and not cleaned_data.get('nom_banque'):
+            self.add_error('nom_banque', "Le nom de la banque est obligatoire pour un paiement par banque.")
 
         return cleaned_data
 

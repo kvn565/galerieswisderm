@@ -27,7 +27,7 @@ from .models import Utilisateur, HistoriqueConnexion, Backup, AppConfig
 from societe.models import Societe
 from stock.models import EntreeStock, SortieStock
 from produits.models import Produit
-from packages.models import Package, PackageOption, PackageOptionLigne, prix_ht_principal
+from packages.models import Package, PackageOption, PackageOptionLigne, option_principale, prix_ht_principal
 from rapports.utils import generer_excel
 from .export_utils import (
     EXPORT_ENTITES, EXPORT_CARTES, EXPORT_GROUPES, MODES_OBR,
@@ -207,8 +207,23 @@ def ajax_modifier_utilisateur(request, pk):
     if not request.user.is_superuser:
         return JsonResponse({'success': False, 'error': 'Permission refusée'}, status=403)
     utilisateur = get_object_or_404(Utilisateur, pk=pk)
+    etait_superuser = utilisateur.is_superuser
+    etait_actif = utilisateur.actif
     form = UtilisateurModificationForm(request.POST, request.FILES, instance=utilisateur)
     if form.is_valid():
+        # Garde-fou d'auto-protection : le superadmin ne peut ni se
+        # rétrograder ni se désactiver lui-même (risque de verrouillage).
+        if utilisateur.pk == request.user.pk:
+            if etait_superuser and not form.cleaned_data.get('is_superuser'):
+                return JsonResponse({
+                    'success': False,
+                    'error': 'Impossible de retirer le statut super administrateur à votre propre compte.'
+                }, status=400)
+            if etait_actif and not form.cleaned_data.get('actif'):
+                return JsonResponse({
+                    'success': False,
+                    'error': 'Impossible de désactiver votre propre compte.'
+                }, status=400)
         form.save()
         return JsonResponse({'success': True, 'message': f"{utilisateur.username} modifié."})
     return JsonResponse({'success': False, 'errors': {f: e[0] for f, e in form.errors.items()}}, status=400)
@@ -348,32 +363,11 @@ def reinitialisation_confirmer(request):
     if request.POST.get('confirmation', '') != 'REINITIALISER':
         messages.error(request, "Confirmation incorrecte.")
         return redirect('superadmin:reinitialisation')
+    from .reinitialisation import reinitialiser
     try:
-        from categories.models import Categorie
-        from taux.models import Taux
-        from produits.models import Produit
-        from services.models import Service
-        from fournisseurs.models import Fournisseur
-        from stock.models import EntreeStock, SortieStock
-        from clients.models import Client, TypeClient
-        from facturer.models import Facture, LigneFacture
-
-        LigneFacture.objects.all().delete()
-        Facture.objects.all().delete()
-        Client.objects.all().delete()
-        TypeClient.objects.all().delete()
-        SortieStock.objects.all().delete()
-        EntreeStock.objects.all().delete()
-        Fournisseur.objects.all().delete()
-        Service.objects.all().delete()
-        Produit.objects.all().delete()
-        Taux.objects.all().delete()
-        Categorie.objects.all().delete()
-        HistoriqueConnexion.objects.all().delete()
-        Backup.objects.all().delete()
-
-        messages.success(request, "✅ Système réinitialisé avec succès.")
-        return redirect('accueil')
+        rapport = reinitialiser()
+        messages.success(request, "✅ Système réinitialisé : %s" % rapport)
+        return redirect('superadmin:dashboard')
     except Exception as e:
         messages.error(request, f"❌ Erreur : {e}")
         return redirect('superadmin:reinitialisation')
@@ -925,7 +919,8 @@ def package_form(request, pk=None):
 
     options_data = []
     if package:
-        for opt in package.options.all().prefetch_related('lignes__produit'):
+        # Options normales d'abord (par id), options d'upgrade à la fin.
+        for opt in package.options.all().order_by('est_upgrade', 'id').prefetch_related('lignes__produit'):
             options_data.append({
                 'id': opt.pk,
                 'libelle': opt.libelle,
@@ -937,6 +932,7 @@ def package_form(request, pk=None):
                     {
                         'id': lig.pk,
                         'produit_id': lig.produit_id,
+                        'code': lig.produit.code if lig.produit_id else None,
                         'quantite': float(lig.quantite or 1),
                     }
                     for lig in opt.lignes.all()
@@ -944,14 +940,44 @@ def package_form(request, pk=None):
             })
 
     packages_ref = Package.objects.filter(societe=societe).order_by('position', 'nom') if societe else Package.objects.none()
-    packages_ref_json = [
-        {
+    packages_ref_json = []
+    for p in packages_ref:
+        principale = option_principale(p)
+        packages_ref_json.append({
             'id': p.pk,
             'nom': p.nom,
+            'position': p.position,
             'prix': float(prix_ht_principal(p) or 0),
-        }
-        for p in packages_ref
-    ]
+            'lignes': [
+                {
+                    'produit_id': lig.produit_id,
+                    'code': lig.produit.code if lig.produit_id else None,
+                    'designation': lig.produit.designation,
+                    'quantite': float(lig.quantite or 1),
+                }
+                for lig in principale.lignes.select_related('produit').all()
+            ] if principale else [],
+            # Toutes les compositions (options normales actives) du package :
+            # l'utilisateur choisit la composition à comparer pour la différence.
+            'options': [
+                {
+                    'id': opt.pk,
+                    'libelle': opt.libelle,
+                    'prix': float(opt.prix_ht or 0),
+                    'lignes': [
+                        {
+                            'produit_id': lig.produit_id,
+                            'code': lig.produit.code if lig.produit_id else None,
+                            'designation': lig.produit.designation,
+                            'quantite': float(lig.quantite or 1),
+                        }
+                        for lig in opt.lignes.select_related('produit').all()
+                    ],
+                }
+                for opt in p.options.filter(actif=True, est_upgrade=False)
+                    .order_by('id').prefetch_related('lignes__produit')
+            ],
+        })
 
     return render(request, 'superadmin/package_form.html', {
         'package': package,
@@ -1072,13 +1098,6 @@ def package_save(request, pk=None):
                 option.lignes.exclude(pk__in=seen_line_ids).delete()
 
             package.options.exclude(pk__in=seen_option_ids).delete()
-
-            # Recalcul définitif du prix HT des options d'upgrade (une fois que
-            # toutes les options sont enregistrées) : cible − référence.
-            for upgrade_opt in package.options.filter(
-                est_upgrade=True, package_reference__isnull=False
-            ).select_related('package_reference'):
-                upgrade_opt.save()
     except Package.DoesNotExist:
         return JsonResponse({'ok': False, 'error': 'Package introuvable'}, status=404)
     except Exception:

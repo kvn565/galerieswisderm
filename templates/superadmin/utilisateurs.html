@@ -5,6 +5,54 @@
 {% block breadcrumb %}<span class="sep">›</span> Utilisateurs{% endblock %}
 {% block nav_utilisateurs %}active{% endblock %}
 
+{% block extra_css %}
+<style>
+    /* Barre de défilement verticale pour les modales de création / modification utilisateur */
+    #createUserModal .modal-dialog,
+    #modifierModal .modal-dialog {
+        max-height: calc(100vh - 2rem);
+        margin-top: 1rem;
+        margin-bottom: 1rem;
+    }
+    #createUserModal .modal-content,
+    #modifierModal .modal-content {
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100vh - 2rem);
+        overflow: hidden;
+    }
+    #createUserModal .modal-content > form,
+    #modifierModal .modal-content > form {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        margin: 0;
+    }
+    #createUserModal .modal-body,
+    #modifierModal .modal-body {
+        overflow-y: auto;
+        flex: 1 1 auto;
+        min-height: 0;
+        -webkit-overflow-scrolling: touch;
+    }
+    #createUserModal .modal-body::-webkit-scrollbar,
+    #modifierModal .modal-body::-webkit-scrollbar {
+        width: 8px;
+    }
+    #createUserModal .modal-body::-webkit-scrollbar-track,
+    #modifierModal .modal-body::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 4px;
+    }
+    #createUserModal .modal-body::-webkit-scrollbar-thumb,
+    #modifierModal .modal-body::-webkit-scrollbar-thumb {
+        background: #c9a84c;
+        border-radius: 4px;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="row g-4">
 
@@ -161,13 +209,30 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    <button type="button" class="btn btn-sm btn-outline-warning"
-                                            data-bs-toggle="modal" data-bs-target="#mdpModal"
-                                            data-user-id="{{ u.pk }}"
-                                            data-user-nom="{{ u.nom_complet }}"
-                                            title="Réinitialiser le mot de passe">
-                                        <i class="bi bi-key"></i>
-                                    </button>
+                                    <div class="d-flex gap-1">
+                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                                data-bs-toggle="modal" data-bs-target="#modifierModal"
+                                                data-user-id="{{ u.pk }}"
+                                                data-user-nom="{{ u.nom_complet }}"
+                                                title="Modifier le profil">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-warning"
+                                                data-bs-toggle="modal" data-bs-target="#mdpModal"
+                                                data-user-id="{{ u.pk }}"
+                                                data-user-nom="{{ u.nom_complet }}"
+                                                title="Réinitialiser le mot de passe">
+                                            <i class="bi bi-key"></i>
+                                        </button>
+                                        {% if u.pk != request.user.pk %}
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                data-user-id="{{ u.pk }}"
+                                                data-user-nom="{{ u.nom_complet }}"
+                                                title="Supprimer le compte">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                        {% endif %}
+                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -317,6 +382,238 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
+
+{# ── Modal Modifier le Profil ── #}
+<div class="modal fade" id="modifierModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modifierTitle"><i class="bi bi-pencil me-2" style="color:var(--or);"></i>Modifier le profil</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="modifierForm" method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div id="modifierError" class="alert alert-danger d-none"></div>
+
+                    <h6 style="font-weight:700;color:var(--bleu,var(--primary));font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #f1f5f9;padding-bottom:8px;">Identité</h6>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Nom *</label>
+                            <input type="text" name="nom" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Post-nom *</label>
+                            <input type="text" name="postnom" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Prénom *</label>
+                            <input type="text" name="prenom" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Nom d'utilisateur *</label>
+                            <input type="text" name="username" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Email</label>
+                            <input type="email" name="email" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label mb-1">Poste</label>
+                            <select name="type_poste" class="form-select">
+                                {% for code, label in types_poste %}
+                                <option value="{{ code }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <label class="form-label mb-1">Photo de profil</label>
+                        <input type="file" name="photo" class="form-control" accept="image/*">
+                    </div>
+
+                    <h6 style="font-weight:700;color:var(--bleu,var(--primary));font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-top:20px;">Compte</h6>
+                    <div class="d-flex flex-wrap gap-4">
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" id="mod_superuser" name="is_superuser">
+                            <label class="form-check-label" for="mod_superuser">Super administrateur</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" id="mod_actif" name="actif">
+                            <label class="form-check-label" for="mod_actif">Compte actif</label>
+                        </div>
+                    </div>
+
+                    <h6 style="font-weight:700;color:var(--bleu,var(--primary));font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-top:20px;">Droits — Stock</h6>
+                    <div class="row">
+                        <div class="col-sm-6">
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" name="droit_stock_categorie">
+                                <label class="form-check-label">Catégories</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" name="droit_stock_produit">
+                                <label class="form-check-label">Produits</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" name="droit_stock_fournisseur">
+                                <label class="form-check-label">Fournisseurs</label>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" name="droit_stock_entree">
+                                <label class="form-check-label">Entrées stock</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" name="droit_stock_sortie">
+                                <label class="form-check-label">Sorties stock</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 style="font-weight:700;color:var(--bleu,var(--primary));font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-top:20px;">Droits — Facturation</h6>
+                    <div class="d-flex flex-wrap gap-4">
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" name="droit_facture_pnb">
+                            <label class="form-check-label">Factures PNB</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" name="droit_facture_fdnb">
+                            <label class="form-check-label">Factures FDNB</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" name="droit_facture_particulier">
+                            <label class="form-check-label">Factures Particuliers</label>
+                        </div>
+                    </div>
+
+                    <h6 style="font-weight:700;color:var(--bleu,var(--primary));font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-top:20px;">Autres droits</h6>
+                    <div class="d-flex flex-wrap gap-4">
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" name="droit_devis">
+                            <label class="form-check-label">Devis</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" name="droit_rapports">
+                            <label class="form-check-label">Rapports</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary" id="modifierSubmit">
+                        <i class="bi bi-check-lg me-1"></i>Enregistrer
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const modal = document.getElementById('modifierModal');
+    const form = document.getElementById('modifierForm');
+    const errorDiv = document.getElementById('modifierError');
+    const submitBtn = document.getElementById('modifierSubmit');
+    let currentUserId = null;
+
+    modal.addEventListener('show.bs.modal', function(event) {
+        const btn = event.relatedTarget;
+        currentUserId = btn.dataset.userId;
+        document.getElementById('modifierTitle').textContent =
+            'Modifier le profil : ' + btn.dataset.userNom;
+        form.reset();
+        errorDiv.classList.add('d-none');
+        document.getElementById('mod_superuser').checked = false;
+        document.getElementById('mod_actif').checked = false;
+
+        fetch('{% url "superadmin:user_info" 0 %}'.replace('/0/', '/' + currentUserId + '/'))
+        .then(r => r.json())
+        .then(data => {
+            ['nom','postnom','prenom','username','email'].forEach(f => {
+                const el = form.querySelector('[name="'+f+'"]');
+                if (el) el.value = data[f] || '';
+            });
+            const ptype = form.querySelector('[name="type_poste"]');
+            if (ptype) ptype.value = data.type_poste || '';
+            form.querySelectorAll('input[type=checkbox]').forEach(cb => {
+                cb.checked = !!data[cb.name];
+            });
+        })
+        .catch(() => {
+            errorDiv.textContent = 'Impossible de charger les informations de l\'utilisateur.';
+            errorDiv.classList.remove('d-none');
+        });
+    });
+
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Enregistrement...';
+        errorDiv.classList.add('d-none');
+
+        fetch('{% url "superadmin:user_modifier" 0 %}'.replace('/0/', '/' + currentUserId + '/'), {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            },
+            body: new FormData(form)
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                bootstrap.Modal.getInstance(modal).hide();
+                const toast = document.createElement('div');
+                toast.className = 'position-fixed bottom-0 end-0 p-3';
+                toast.style.zIndex = '9999';
+                toast.innerHTML = '<div class="toast show align-items-center text-bg-success border-0"><div class="d-flex"><div class="toast-body"><i class="bi bi-check-circle me-2"></i>' + data.message + '</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div></div>';
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 4000);
+                setTimeout(() => window.location.reload(), 800);
+            } else {
+                errorDiv.textContent = data.errors ? Object.values(data.errors).join(', ') : (data.error || 'Erreur inconnue');
+                errorDiv.classList.remove('d-none');
+            }
+        })
+        .catch(err => {
+            errorDiv.textContent = 'Erreur réseau : ' + err.message;
+            errorDiv.classList.remove('d-none');
+        })
+        .finally(() => {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Enregistrer';
+        });
+    });
+
+    document.querySelectorAll('button[data-user-id][title="Supprimer le compte"]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const id = this.dataset.userId;
+            const nom = this.dataset.userNom;
+            if (!confirm('Voulez-vous vraiment supprimer définitivement le compte « ' + nom + ' » ?\nCette action est irréversible.')) return;
+            fetch('{% url "superadmin:user_supprimer" 0 %}'.replace('/0/', '/' + id + '/'), {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                }
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    window.location.reload();
+                } else {
+                    alert(data.error || 'Erreur inconnue');
+                }
+            })
+            .catch(err => alert('Erreur réseau : ' + err.message));
+        });
+    });
+});
+</script>
+
 {# ── Modal Création de Compte ── #}
 <div class="modal fade" id="createUserModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">

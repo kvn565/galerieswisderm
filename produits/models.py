@@ -247,6 +247,40 @@ class Produit(models.Model):
         disponible = max(disponible, Decimal('0'))
         return disponible.quantize(Decimal('0.001'), rounding=ROUND_DOWN)
 
+    @property
+    def stock_projete(self) -> Decimal:
+        """Stock immédiatement disponible : stock confirmé (ENVOYE/VALIDE)
+        moins les sorties en attente (EN_ATTENTE, ex: lignes de facture FN)
+        plus les retours en attente (entrées ER EN_ATTENTE, ex: avoirs FA)."""
+        from decimal import Decimal
+        from django.db.models import Sum, Value
+        from django.db.models.functions import Coalesce
+        from stock.models import SortieStock, EntreeStock
+
+        base = self.stock_disponible
+
+        sorties_en_attente = SortieStock.objects.filter(
+            entree_stock__produit=self,
+            entree_stock__societe=self.societe,
+            statut_obr='EN_ATTENTE',
+            obr_mode_envoye=self.obr_mode_envoye
+        ).aggregate(
+            total=Coalesce(Sum('quantite'), Value(Decimal('0')))
+        )['total']
+
+        entrees_en_attente = EntreeStock.objects.filter(
+            produit=self,
+            societe=self.societe,
+            statut_obr='EN_ATTENTE',
+            obr_mode_envoye=self.obr_mode_envoye
+        ).aggregate(
+            total=Coalesce(Sum('quantite'), Value(Decimal('0')))
+        )['total']
+
+        projet = base - sorties_en_attente + entrees_en_attente
+        projet = max(projet, Decimal('0'))
+        return projet.quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+
     def ajuster_stock(self, quantite: Decimal, type_facture: str, facture=None):
         from decimal import Decimal
         from django.db import transaction

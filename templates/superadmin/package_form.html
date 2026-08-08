@@ -66,40 +66,82 @@
 const OPTIONS_JSON = {{ options_json|safe }};
 const PRODUITS = [
     {% for p in produits %}
-    {id: {{ p.pk }}, designation: "{{ p.designation|escapejs }}", prix: {{ p.prix_vente|floatformat:"0"|unlocalize }}},
+    {id: {{ p.pk }}, code: "{{ p.code|escapejs }}", designation: "{{ p.designation|escapejs }}", prix: {{ p.prix_vente|floatformat:"0"|unlocalize }}},
     {% endfor %}
 ];
 const PRIX_PAR_PRODUIT = {};
 PRODUITS.forEach(p => { PRIX_PAR_PRODUIT[p.id] = p.prix || 0; });
+// Résout un produit vers son id dans le mode courant : par id si trouvé,
+// sinon par code (les produits liés aux packages existent à l'identique
+// dans chaque mode — même code, stock différent).
+function resoudreLigne(l) {
+    const qte = l.qte != null ? l.qte : l.quantite;
+    if (PRODUITS.find(x => String(x.id) === String(l.produitId))) {
+        return {produitId: String(l.produitId), qte: qte};
+    }
+    if (l.code) {
+        const p = PRODUITS.find(x => String(x.code) === String(l.code));
+        if (p) return {produitId: String(p.id), qte: qte};
+    }
+    return {produitId: String(l.produitId), qte: qte};
+}
 const PACKAGES_REF = {{ packages_ref_json|safe }};
 const PKG_ID = {% if package %}{{ package.pk }}{% else %}null{% endif %};
 const SAVE_URL = "{% if package %}{% url 'superadmin:package_save_pk' package.pk %}{% else %}{% url 'superadmin:package_save' %}{% endif %}";
 const LIST_URL = "{% url 'superadmin:packages_liste' %}";
 
-function refPrix(id) {
-    const p = PACKAGES_REF.find(x => String(x.id) === String(id));
-    return p ? (p.prix || 0) : 0;
+let compoCounter = 0;
+
+function refPrix(card) {
+    const refId = card.querySelector('.opt-reference')?.value;
+    const ref = PACKAGES_REF.find(x => String(x.id) === String(refId));
+    if (!ref) return 0;
+    const compoId = card.querySelector('.opt-ref-compo')?.value;
+    if (compoId && ref.options) {
+        const o = ref.options.find(x => String(x.id) === String(compoId));
+        if (o && o.prix) return o.prix;
+    }
+    return ref.prix || 0;
 }
 
 function referenceOptions(selected) {
     let html = '<option value="">— Package inférieur de référence —</option>';
+    const targetPos = PKG_ID !== null
+        ? (PACKAGES_REF.find(x => String(x.id) === String(PKG_ID)) || {}).position
+        : null;
     PACKAGES_REF.forEach(p => {
         if (PKG_ID !== null && String(p.id) === String(PKG_ID)) return;
-        const sel = String(p.id) === String(selected) ? ' selected' : '';
+        const isSelected = String(p.id) === String(selected);
+        // N'affiche que des packages inférieurs (position plus grande =
+        // package plus petit). L'option déjà sélectionnée est conservée.
+        if (!isSelected && targetPos != null && (p.position == null || p.position <= targetPos)) return;
+        const sel = isSelected ? ' selected' : '';
         html += `<option value="${p.id}"${sel}>${p.nom} (${fmt(Math.round(p.prix))} BIF)</option>`;
     });
     return html;
 }
 
 function ciblePrix(optionCard) {
-    // Prix de référence du package cible = prix HT de sa première option
-    // (celle qui n'est pas une option d'upgrade) dans l'ordre du formulaire.
-    const cards = Array.from(document.querySelectorAll('#options-container .card'));
-    for (const c of cards) {
+    // Prix de la composition cible choisie ; sinon de la première option
+    // non-upgrade et active du formulaire ; en dernier recours, prix de
+    // l'option principale du package édité (en base).
+    const sel = optionCard.querySelector('.opt-cible-compo')?.value;
+    if (sel) {
+        const c = document.querySelector(`#options-container .card[data-compo-key="${sel}"]`);
+        if (c) {
+            const v = parseFloat(c.querySelector('.opt-prix').value);
+            if (!isNaN(v)) return v;
+        }
+    }
+    for (const c of cartesCible()) {
         if (c === optionCard) continue;
-        if (c.querySelector('.opt-upgrade')?.checked) continue;
-        const val = parseFloat(c.querySelector('.opt-prix').value);
-        if (!isNaN(val)) return val;
+        const v = parseFloat(c.querySelector('.opt-prix').value);
+        if (!isNaN(v)) return v;
+    }
+    // Repli : prix de l'option principale du package édité (en base), sinon 0.
+    if (PKG_ID !== null) {
+        const p = PACKAGES_REF.find(x => String(x.id) === String(PKG_ID));
+        if (p && p.prix > 0) return p.prix;
     }
     return 0;
 }
@@ -110,20 +152,189 @@ function majUpgrade(card) {
     const panel = card.querySelector('.upgrade-panel');
     const prixInput = card.querySelector('.opt-prix');
     const prixLabel = card.querySelector('.opt-prix-label');
+    const autoPrix = card.querySelector('.opt-prix-auto');
+    const resume = card.querySelector('.opt-upgrade-resume');
 
-    if (panel) panel.style.display = estUpgrade ? 'block' : 'none';
-    if (prixInput) prixInput.readOnly = estUpgrade;
-    if (prixLabel) prixLabel.textContent = estUpgrade ? 'Prix HT (auto : cible − référence)' : 'Prix HT (prédéfini) *';
+    // Un package doit conserver au moins une option normale (non-upgrade) :
+    // c'est elle qui fixe le prix de référence du package. Sinon les calculs
+    // d'upgrade et l'affichage du package retombent à zéro.
+    if (estUpgrade) {
+        const resteNormale = cartesCible().some(c => c !== card);
+        if (!resteNormale) {
+            alert('Impossible : un package doit conserver au moins une option normale (non-upgrade).\nCréez une nouvelle option pour la mise à niveau.');
+            card.querySelector('.opt-upgrade').checked = false;
+        }
+    }
+    const estUpgradeFinal = card.querySelector('.opt-upgrade').checked;
 
-    if (estUpgrade && !refId) {
-        const autoPrix = card.querySelector('.opt-prix-auto');
+    if (panel) panel.style.display = estUpgradeFinal ? 'block' : 'none';
+    if (prixInput) prixInput.readOnly = estUpgradeFinal;
+    if (prixLabel) prixLabel.textContent = estUpgradeFinal ? 'Prix HT (auto : cible − référence)' : 'Prix HT (prédéfini) *';
+
+    if (!estUpgradeFinal) {
         if (autoPrix) autoPrix.value = '—';
+        if (resume) { resume.style.display = 'none'; resume.innerHTML = ''; }
+    } else if (!refId) {
+        if (autoPrix) autoPrix.value = '—';
+        if (resume) { resume.style.display = 'none'; resume.innerHTML = ''; }
+    }
+
+    if (estUpgradeFinal) {
+        populateRefCompo(card);
+        populateCibleCompo(card);
+    }
+
+    if (estUpgradeFinal && refId) {
+        // Remplissage automatique de la composition avec la différence de
+        // produits (cible − référence) si l'option n'a pas encore de produits.
+        const hasProduits = Array.from(card.querySelectorAll('.line-row')).some(
+            row => row.querySelector('.line-produit').value);
+        if (!hasProduits) {
+            remplirDifferenceUpgrade(card);
+            return;
+        }
     }
     recomputeOption(card);
 }
 
 function fmt(n) {
     return new Intl.NumberFormat('fr-FR').format(n);
+}
+
+function produitNom(id) {
+    const p = PRODUITS.find(x => String(x.id) === String(id));
+    return p ? p.designation : '?';
+}
+
+function lireLignesCarte(c) {
+    const lignes = [];
+    c.querySelectorAll('.line-row').forEach(row => {
+        const produitId = row.querySelector('.line-produit').value;
+        const qte = parseFloat(row.querySelector('.line-qte').value) || 0;
+        if (produitId) lignes.push({produitId, qte});
+    });
+    return lignes;
+}
+
+function cartesCible() {
+    return Array.from(document.querySelectorAll('#options-container .card')).filter(c =>
+        !c.querySelector('.opt-upgrade')?.checked &&
+        c.querySelector('.opt-actif')?.checked !== false
+    );
+}
+
+function populateRefCompo(card) {
+    const sel = card.querySelector('.opt-ref-compo');
+    if (!sel) return;
+    const refId = card.querySelector('.opt-reference')?.value;
+    const ref = PACKAGES_REF.find(x => String(x.id) === String(refId));
+    const current = sel.value;
+    let html = '<option value="">— Première option —</option>';
+    ((ref && ref.options) || []).forEach(o => {
+        const s = String(current) === String(o.id) ? ' selected' : '';
+        const contenu = (o.lignes || []).map(l => `${l.quantite} × ${l.designation}`).join(' + ');
+        const suffixe = contenu ? ` — ${contenu}` : '';
+        html += `<option value="${o.id}"${s}>${o.libelle}${suffixe} (${fmt(Math.round(o.prix))} BIF)</option>`;
+    });
+    sel.innerHTML = html;
+}
+
+function populateCibleCompo(card) {
+    const sel = card.querySelector('.opt-cible-compo');
+    if (!sel) return;
+    const current = sel.value;
+    let html = '<option value="">— Première option —</option>';
+    cartesCible().forEach(c => {
+        if (c === card) return;
+        const lib = c.querySelector('.opt-libelle').value || 'Option';
+        const prix = parseFloat(c.querySelector('.opt-prix').value) || 0;
+        const contenu = lireLignesCarte(c).map(l => `${l.qte} × ${produitNom(l.produitId)}`).join(' + ');
+        const suffixe = contenu ? ` — ${contenu}` : '';
+        const s = String(current) === String(c.dataset.compoKey) ? ' selected' : '';
+        html += `<option value="${c.dataset.compoKey}"${s}>${lib}${suffixe} (${fmt(Math.round(prix))} BIF)</option>`;
+    });
+    sel.innerHTML = html;
+}
+
+function lignesCiblePackage(optionCard) {
+    // Lignes de la composition cible choisie ; sinon de la première option
+    // non-upgrade et active du formulaire.
+    const sel = optionCard.querySelector('.opt-cible-compo')?.value;
+    if (sel) {
+        const c = document.querySelector(`#options-container .card[data-compo-key="${sel}"]`);
+        if (c) return lireLignesCarte(c);
+    }
+    for (const c of cartesCible()) {
+        if (c === optionCard) continue;
+        return lireLignesCarte(c);
+    }
+    // Repli : lignes de l'option principale du package édité (en base).
+    if (PKG_ID !== null) {
+        const p = PACKAGES_REF.find(x => String(x.id) === String(PKG_ID));
+        if (p && p.lignes) {
+            return p.lignes.map(resoudreLigne);
+        }
+    }
+    return [];
+}
+
+function lignesReference(optionCard) {
+    const refId = optionCard.querySelector('.opt-reference')?.value;
+    const ref = PACKAGES_REF.find(x => String(x.id) === String(refId));
+    if (!ref) return [];
+    const compoId = optionCard.querySelector('.opt-ref-compo')?.value;
+    let opt = null;
+    if (compoId && ref.options) {
+        opt = ref.options.find(o => String(o.id) === String(compoId)) || null;
+    }
+    if (!opt) opt = (ref.options && ref.options[0]) || null;
+    const lignes = opt ? opt.lignes : (ref.lignes || []);
+    return lignes.map(resoudreLigne);
+}
+
+function differenceProduits(optionCard) {
+    // Différence de produits de même nature : composition cible choisie
+    // − composition du package de référence choisie.
+    // Les lignes sont normalisées vers les produits du mode courant (par code).
+    const cible = lignesCiblePackage(optionCard).map(resoudreLigne);
+    const refLignes = lignesReference(optionCard);
+    const diff = {};
+    cible.forEach(l => { diff[l.produitId] = (diff[l.produitId] || 0) + l.qte; });
+    refLignes.forEach(l => { diff[l.produitId] = (diff[l.produitId] || 0) - l.qte; });
+    return Object.entries(diff)
+        .filter(([, q]) => q > 0)
+        .map(([id, q]) => ({produitId: id, qte: q}));
+}
+
+function formatLignes(lignes) {
+    // Regroupe et met en forme des lignes : « 28 × SFACTOR + 1 × SHYDRO ».
+    const resolues = (lignes || []).map(resoudreLigne);
+    const agg = {};
+    resolues.forEach(l => { agg[l.produitId] = (agg[l.produitId] || 0) + l.qte; });
+    const entries = Object.entries(agg).filter(([, q]) => q !== 0);
+    return entries.length
+        ? entries.map(([id, q]) => `${q} × ${produitNom(id)}`).join(' + ')
+        : '—';
+}
+
+function remplirDifferenceUpgrade(card) {
+    const estUpgrade = card.querySelector('.opt-upgrade')?.checked;
+    const refId = card.querySelector('.opt-reference')?.value;
+    const linesContainer = card.querySelector('.lines-container');
+    if (!estUpgrade || !refId || !linesContainer) return;
+    populateRefCompo(card);
+    populateCibleCompo(card);
+    const diff = differenceProduits(card);
+    linesContainer.innerHTML = '';
+    if (diff.length === 0) {
+        linesContainer.appendChild(createLineTemplate(null, card));
+    } else {
+        diff.forEach(d => linesContainer.appendChild(
+            createLineTemplate({produit_id: d.produitId, quantite: d.qte}, card)
+        ));
+    }
+    card.dataset.lineCount = linesContainer.querySelectorAll('.line-row').length;
+    recomputeOption(card);
 }
 
 function produitOptions(selected) {
@@ -153,32 +364,67 @@ function recomputeOption(card) {
     // ── Option d'upgrade : prix HT = prix cible − prix de référence ──
     const estUpgrade = card.querySelector('.opt-upgrade')?.checked;
     const prixInput = card.querySelector('.opt-prix');
+    const autoPrix = card.querySelector('.opt-prix-auto');
+    const resume = card.querySelector('.opt-upgrade-resume');
     if (estUpgrade) {
         const refId = card.querySelector('.opt-reference')?.value;
-        const ref = refId ? refPrix(refId) : 0;
+        const ref = refId ? refPrix(card) : 0;
         const cible = ciblePrix(card);
+        // Différence de produits réellement portée par l'option d'upgrade
+        // (remplie automatiquement par la différence cible − référence, puis
+        // modifiable librement par l'utilisateur).
+        const diff = lignes;
         prixHt = Math.max(0, cible - ref);
         if (prixInput) prixInput.value = prixHt;
+
+        if (autoPrix) autoPrix.value = refId ? `${fmt(prixHt)} BIF` : '—';
+
+        // Différence de nombre de produits + réduction sur les produits ajoutés
+        if (resume) {
+            if (!refId) {
+                resume.style.display = 'none';
+                resume.innerHTML = '';
+            } else {
+                // Différence de produits affichée en clair :
+                // composition cible − composition de référence = différence.
+                const cibleStr = formatLignes(lignesCiblePackage(card));
+                const refStr = formatLignes(lignesReference(card));
+                const diffStr = formatLignes(diff || []);
+                const diffProduits = diffStr;
+                let catalogueDiff = 0;
+                (diff || []).forEach(l => { catalogueDiff += l.qte * (PRIX_PAR_PRODUIT[l.produitId] || 0); });
+                const reductionUpgrade = Math.max(0, catalogueDiff - prixHt);
+                resume.style.display = 'block';
+                resume.innerHTML = `
+                    <div><strong>Différence de prix HT :</strong> ${fmt(cible)} − ${fmt(ref)} = <strong>${fmt(prixHt)} BIF</strong></div>
+                    <div><strong>Différence de produits :</strong> ${cibleStr} − ${refStr} = <strong>${diffProduits}</strong> → catalogue ${fmt(catalogueDiff)} BIF</div>
+                    <div><strong>Réduction :</strong> ${fmt(catalogueDiff)} − ${fmt(prixHt)} = <strong class="text-success">${fmt(reductionUpgrade)} BIF</strong></div>
+                `;
+            }
+        }
     } else if (prixInput) {
         prixHt = parseFloat(prixInput.value) || 0;
+        if (autoPrix) autoPrix.value = '—';
+        if (resume) { resume.style.display = 'none'; resume.innerHTML = ''; }
     }
 
     let main = null;
     lignes.forEach(l => { if (!main || l.qte > main.qte) main = l; });
 
-    // Prix unitaire : (prix HT ÷ quantité du produit principal) + valeur des produits additionnels
+    // Prix unitaire : (prix HT − valeur des produits additionnels) ÷ quantité
+    // du produit principal. Le prix des produits additionnels est retiré du
+    // total pour isoler le prix unitaire effectif du produit principal.
     let unitaire = 0;
     let detail = '';
     if (main && main.qte > 0) {
-        unitaire = prixHt / main.qte;
         let extraValue = 0;
         lignes.forEach(l => {
             if (l.produitId !== main.produitId) extraValue += (PRIX_PAR_PRODUIT[l.produitId] || 0);
         });
         if (extraValue > 0) {
-            detail = `${fmt(Math.round(unitaire))} + ${fmt(extraValue)} = `;
-            unitaire += extraValue;
+            detail = `${fmt(Math.round(prixHt))} − ${fmt(extraValue)} ÷ ${main.qte} = `;
         }
+        unitaire = (prixHt - extraValue) / main.qte;
     }
 
     const reduction = catalogue - prixHt;
@@ -200,7 +446,9 @@ function recomputeOption(card) {
 function createLineTemplate(line, optionCard) {
     const row = document.createElement('div');
     row.className = 'row g-2 align-items-center';
-    const prodSel = line && line.produit_id ? String(line.produit_id) : '';
+    // Normalise le produit vers le mode courant (par id, sinon par code).
+    const produitCourant = line ? resoudreLigne({produitId: line.produit_id, code: line.code, qte: line.quantite}) : null;
+    const prodSel = produitCourant ? String(produitCourant.produitId) : '';
     const qte = (line && line.quantite) ? line.quantite : 1;
     row.innerHTML = `
         <div class="col-6 col-md-7">
@@ -223,6 +471,7 @@ function createLineTemplate(line, optionCard) {
     row.querySelector('.line-qte').addEventListener('input', () => recomputeOption(optionCard));
     const wrapper = document.createElement('div');
     wrapper.className = 'line-row mb-2';
+    wrapper.dataset.lineId = (line && line.id) ? line.id : '';
     wrapper.appendChild(row);
     return wrapper;
 }
@@ -297,17 +546,34 @@ function createOption(option) {
                                 ${referenceOptions(option.package_reference_id)}
                             </select>
                         </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Composition du package inférieur</label>
+                            <select class="form-select form-select-sm opt-ref-compo"></select>
+                        </div>
                         <div class="col-md-3">
                             <label class="form-label small fw-semibold">Prix d'upgrade (auto)</label>
                             <input type="text" class="form-control form-control-sm opt-prix-auto bg-light" readonly value="">
                         </div>
+                    </div>
+                    <div class="row g-3 align-items-center mt-1">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Composition du package cible</label>
+                            <select class="form-select form-select-sm opt-cible-compo"></select>
+                        </div>
                         <div class="col-md-4">
                             <div class="small text-muted">
                                 <i class="bi bi-arrow-up-circle me-1"></i>
-                                Prix HT = prix du package cible − prix du package de référence.<br>
-                                Réduction = prix catalogue des produits ajoutés − prix d'upgrade.
+                                Prix HT = prix de la composition cible − prix de la composition de référence.<br>
+                                Réduction = (différence de produits × prix réel) − prix d'upgrade.
                             </div>
                         </div>
+                    </div>
+                    <div class="opt-upgrade-resume small mt-2 p-2 border rounded-3 bg-white"
+                         style="display:none;"></div>
+                    <div class="d-flex gap-2 mt-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-diff-auto">
+                            <i class="bi bi-magic me-1"></i> Remplir avec la différence auto
+                        </button>
                     </div>
                 </div>
             </div>
@@ -322,11 +588,21 @@ function createOption(option) {
         linesContainer.appendChild(createLineTemplate(null, card));
     }
     card.dataset.lineCount = linesContainer.querySelectorAll('.line-row').length;
+    card.dataset.optionId = option.id || '';
+    card.dataset.compoKey = option.id ? 'opt_' + option.id : 'new_' + (++compoCounter);
 
     card.querySelector('.opt-remove').addEventListener('click', () => card.remove());
-    card.querySelector('.opt-prix').addEventListener('input', () => recomputeOption(card));
+    card.querySelector('.opt-prix').addEventListener('input', () => {
+        container.querySelectorAll('.card').forEach(c => recomputeOption(c));
+    });
     card.querySelector('.opt-upgrade').addEventListener('change', () => majUpgrade(card));
-    card.querySelector('.opt-reference')?.addEventListener('change', () => recomputeOption(card));
+    card.querySelector('.opt-reference')?.addEventListener('change', () => remplirDifferenceUpgrade(card));
+    card.querySelector('.opt-ref-compo')?.addEventListener('change', () => remplirDifferenceUpgrade(card));
+    card.querySelector('.opt-cible-compo')?.addEventListener('change', () => remplirDifferenceUpgrade(card));
+    card.querySelector('.btn-diff-auto')?.addEventListener('click', () => remplirDifferenceUpgrade(card));
+    card.querySelector('.opt-actif').addEventListener('change', () => {
+        container.querySelectorAll('.card').forEach(c => recomputeOption(c));
+    });
     card.querySelector('.add-line').addEventListener('click', () => {
         linesContainer.appendChild(createLineTemplate(null, card));
     });
@@ -392,12 +668,13 @@ document.getElementById('package-form').addEventListener('submit', function (e) 
             const produitId = row.querySelector('.line-produit').value;
             const qte = parseFloat(row.querySelector('.line-qte').value);
             if (produitId) {
-                lignes.push({produit_id: produitId, quantite: qte || 1});
+                lignes.push({id: row.dataset.lineId || null, produit_id: produitId, quantite: qte || 1});
             }
         });
 
         if (libelle && prixHt >= 0) {
             options.push({
+                id: card.dataset.optionId || null,
                 libelle: libelle,
                 prix_ht: prixHt,
                 actif: card.querySelector('.opt-actif').checked,

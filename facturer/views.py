@@ -20,6 +20,9 @@ from django.views.decorators.http import require_POST, require_http_methods
 from django.utils import timezone
 from django.template.loader import render_to_string
 from django.conf import settings
+from django.utils.http import urlencode
+
+from rapports.utils import generer_excel, generer_excel_multi
 
 GTK_BIN_PATH = r"C:\Program Files\GTK3-Runtime Win64\bin"   # ← CHANGEZ CE CHEMIN selon votre installation
 
@@ -579,7 +582,7 @@ def ajax_info_produit(request, pk):
             'designation': produit.designation or '—',
             'prix_ttc': float(produit.prix_vente_tvac or 0),
             'taux_tva': taux_tva,
-            'stock': float(produit.stock_disponible),
+            'stock': float(produit.stock_projete),
         })
     except Exception as e:
         logger.exception("Erreur info produit")
@@ -865,7 +868,7 @@ def ajax_ajouter_ligne(request):
                     obr_mode_envoye=mode_actif
                 )
 
-                stock_avant = produit.stock_disponible
+                stock_avant = produit.stock_projete
 
                 if facture.lignes.filter(produit_id=produit_id).exists():
                     return JsonResponse({
@@ -900,14 +903,7 @@ def ajax_ajouter_ligne(request):
 
             if produit:
                 produit.refresh_from_db()
-                stock_avant = produit.stock_disponible
-
-                if facture.type_facture == 'FN':
-                    stock_apres = stock_avant - quantite
-                elif facture.type_facture == 'FA':
-                    stock_apres = stock_avant + quantite
-                else:
-                    stock_apres = stock_avant
+                stock_apres = produit.stock_projete
 
     except ValueError as ve:
         return JsonResponse({'ok': False, 'error': str(ve)}, status=400)
@@ -978,7 +974,7 @@ def ajax_supprimer_ligne(request):
         logger.exception(f"Erreur suppression ligne {ligne_id}")
         return JsonResponse({'ok': False, 'error': 'Erreur lors de la suppression'}, status=500)
 
-    stock_apres = float(produit.stock_disponible) if produit else None
+    stock_apres = float(produit.stock_projete) if produit else None
 
     return JsonResponse({
         'ok': True,
@@ -1215,7 +1211,7 @@ def ajax_modifier_ligne(request):
 
     if produit:
         produit.refresh_from_db()
-        stock_dispo = float(produit.stock_disponible)
+        stock_dispo = float(produit.stock_projete)
     else:
         stock_dispo = None
 
@@ -1294,3 +1290,404 @@ def facture_imprimer_a4(request, pk):
 def facture_imprimer_pos(request, pk):
     """Redirige vers la nouvelle génération PDF POS"""
     return redirect('facturer:generer_pos_pdf', pk=pk)
+
+# ──────────────────────────────────────────────
+#  TRÉSORERIE
+# ──────────────────────────────────────────────
+from .models import PaiementFacture
+
+@login_required
+def _get_periode_filtres(request):
+    """Extrait les filtres de période depuis la requête (date début / fin / année)."""
+    return {
+        'date_debut': request.GET.get('date_debut', ''),
+        'date_fin':   request.GET.get('date_fin', ''),
+        'annee':      request.GET.get('annee', ''),
+    }
+
+
+def _filtrer_par_periode(qs, champ_date, periode, datetime_field=False):
+    """Applique le filtre de période sur un queryset.
+
+    Si une année est choisie, elle prime sur les dates début/fin.
+    champ_date : nom du champ de date ('date_facture' ou 'date_paiement').
+    datetime_field : True si le champ est un DateTimeField (ex: date_paiement).
+    """
+    annee = periode.get('annee') or ''
+    date_debut = periode.get('date_debut') or ''
+    date_fin = periode.get('date_fin') or ''
+
+    if annee:
+        return qs.filter(**{f'{champ_date}__year': annee})
+
+    lookup_gte = f'{champ_date}__date__gte' if datetime_field else f'{champ_date}__gte'
+    lookup_lte = f'{champ_date}__date__lte' if datetime_field else f'{champ_date}__lte'
+
+    if date_debut:
+        qs = qs.filter(**{lookup_gte: date_debut})
+    if date_fin:
+        qs = qs.filter(**{lookup_lte: date_fin})
+    return qs
+
+
+def _filtre_qs(request):
+    """Query-string de filtre conservé entre pages (sans pagination ni période)."""
+    params = {k: v for k, v in request.GET.items() if k not in ('page', 'page_paiements')}
+    return urlencode(params)
+
+
+def _annees_disponibles(societe):
+    """Années distinctes des factures de la société (pour le filtre par année)."""
+    return sorted(
+        Facture.objects.filter(
+            societe=societe, date_facture__isnull=False
+        ).values_list('date_facture__year', flat=True).distinct(),
+        reverse=True,
+    )
+
+
+def _periode_export(periode):
+    """Borne effective de période pour l'en-tête d'un fichier Excel."""
+    if periode.get('annee'):
+        return f"{periode['annee']}-01-01", f"{periode['annee']}-12-31"
+    return periode.get('date_debut') or None, periode.get('date_fin') or None
+
+
+def _mode_actif(societe):
+    """Mode OBR actif de la société (TEST / PRODUCTION / HORS_LIGNE)."""
+    return getattr(societe, 'mode_actif', 'HORS_LIGNE') or 'HORS_LIGNE'
+
+
+def caisse_list(request):
+    societe, err = _check_droit(request)
+    if err:
+        messages.error(request, err)
+        return redirect('accueil')
+
+    periode = _get_periode_filtres(request)
+    mode = _mode_actif(societe)
+
+    factures = Facture.objects.filter(
+        societe=societe,
+        mode_paiement='CAISSE',
+        obr_mode_envoye=mode,
+    ).exclude(statut_obr='ANNULE').order_by('-date_facture', '-id')
+    factures = _filtrer_par_periode(factures, 'date_facture', periode)
+
+    paiements = PaiementFacture.objects.filter(
+        facture__societe=societe,
+        facture__obr_mode_envoye=mode,
+        mode_paiement='CAISSE'
+    ).exclude(facture__statut_obr='ANNULE').order_by('-date_paiement')
+    paiements = _filtrer_par_periode(paiements, 'date_paiement', periode, datetime_field=True)
+
+    total_factures = factures.aggregate(t=Sum('total_ttc'))['t'] or Decimal('0.000')
+    total_paiements = paiements.aggregate(t=Sum('montant'))['t'] or Decimal('0.000')
+    total_caisse = total_factures + total_paiements
+
+    page = request.GET.get('page', 1)
+    paginator = Paginator(factures, 10)
+    try:
+        factures_page = paginator.page(page)
+    except PageNotAnInteger:
+        factures_page = paginator.page(1)
+    except EmptyPage:
+        factures_page = paginator.page(paginator.num_pages)
+
+    page_paiements = request.GET.get('page_paiements', 1)
+    paginator_paiements = Paginator(paiements, 10)
+    try:
+        paiements_page = paginator_paiements.page(page_paiements)
+    except PageNotAnInteger:
+        paiements_page = paginator_paiements.page(1)
+    except EmptyPage:
+        paiements_page = paginator_paiements.page(paginator_paiements.num_pages)
+
+    return render(request, 'facturer/caisse_list.html', {
+        'factures': factures_page,
+        'paiements': paiements_page,
+        'total_caisse': total_caisse,
+        'total_factures': total_factures,
+        'total_paiements': total_paiements,
+        'periode': periode,
+        'annees': _annees_disponibles(societe),
+        'filtre_qs': _filtre_qs(request),
+    })
+
+
+@login_required
+def banque_list(request):
+    societe, err = _check_droit(request)
+    if err:
+        messages.error(request, err)
+        return redirect('accueil')
+
+    periode = _get_periode_filtres(request)
+    mode = _mode_actif(societe)
+
+    factures = Facture.objects.filter(
+        societe=societe,
+        mode_paiement='BANQUE',
+        obr_mode_envoye=mode,
+    ).exclude(statut_obr='ANNULE').order_by('-date_facture', '-id')
+    factures = _filtrer_par_periode(factures, 'date_facture', periode)
+
+    total_banque = factures.aggregate(t=Sum('total_ttc'))['t'] or Decimal('0.000')
+
+    page = request.GET.get('page', 1)
+    paginator = Paginator(factures, 10)
+    try:
+        factures_page = paginator.page(page)
+    except PageNotAnInteger:
+        factures_page = paginator.page(1)
+    except EmptyPage:
+        factures_page = paginator.page(paginator.num_pages)
+
+    return render(request, 'facturer/banque_list.html', {
+        'factures': factures_page,
+        'total_banque': total_banque,
+        'periode': periode,
+        'annees': _annees_disponibles(societe),
+        'filtre_qs': _filtre_qs(request),
+    })
+
+
+@login_required
+def dette_list(request):
+    societe, err = _check_droit(request)
+    if err:
+        messages.error(request, err)
+        return redirect('accueil')
+
+    periode = _get_periode_filtres(request)
+    mode = _mode_actif(societe)
+
+    factures_credit = Facture.objects.filter(
+        societe=societe,
+        mode_paiement='CREDIT',
+        obr_mode_envoye=mode,
+    ).exclude(statut_obr='ANNULE').order_by('-date_facture', '-id')
+    factures_credit = _filtrer_par_periode(factures_credit, 'date_facture', periode)
+
+    # Filtrer uniquement celles dont le reste à payer est > 0
+    factures_dette = [f for f in factures_credit if f.reste_a_payer > Decimal('0.000')]
+
+    total_reste = sum([f.reste_a_payer for f in factures_dette])
+
+    page = request.GET.get('page', 1)
+    paginator = Paginator(factures_dette, 10)
+    try:
+        factures_page = paginator.page(page)
+    except PageNotAnInteger:
+        factures_page = paginator.page(1)
+    except EmptyPage:
+        factures_page = paginator.page(paginator.num_pages)
+
+    return render(request, 'facturer/dette_list.html', {
+        'factures': factures_page,
+        'total_reste': total_reste,
+        'periode': periode,
+        'annees': _annees_disponibles(societe),
+        'filtre_qs': _filtre_qs(request),
+    })
+
+
+# ══════════════════════════════════════════════
+#  EXPORT EXCEL — CAISSE / BANQUE / DETTES
+# ══════════════════════════════════════════════
+@login_required
+def export_caisse_excel(request):
+    societe, err = _check_droit(request)
+    if err:
+        messages.error(request, err)
+        return redirect('facturer:caisse_list')
+
+    periode = _get_periode_filtres(request)
+    mode = _mode_actif(societe)
+
+    factures = Facture.objects.filter(
+        societe=societe,
+        mode_paiement='CAISSE',
+        obr_mode_envoye=mode,
+    ).exclude(statut_obr='ANNULE').order_by('-date_facture', '-id')
+    factures = _filtrer_par_periode(factures, 'date_facture', periode)
+
+    paiements = PaiementFacture.objects.filter(
+        facture__societe=societe,
+        facture__obr_mode_envoye=mode,
+        mode_paiement='CAISSE'
+    ).exclude(facture__statut_obr='ANNULE').order_by('-date_paiement')
+    paiements = _filtrer_par_periode(paiements, 'date_paiement', periode, datetime_field=True)
+
+    colonnes_factures = ['N° Facture', 'Date', 'Client', 'Montant (BIF)']
+    lignes_factures = []
+    total_factures = Decimal('0.000')
+    for f in factures:
+        total_factures += f.total_ttc
+        lignes_factures.append([
+            f.display_numero,
+            f.date_facture.strftime('%d/%m/%Y') if f.date_facture else '—',
+            getattr(f.client, 'nom', '—'),
+            float(f.total_ttc),
+        ])
+    lignes_factures.append(['', '', 'TOTAL FACTURES', float(total_factures)])
+
+    colonnes_paiements = ['Date de paiement', 'Facture concernée', 'Enregistré par', 'Montant versé (BIF)']
+    lignes_paiements = []
+    total_paiements = Decimal('0.000')
+    for p in paiements:
+        total_paiements += p.montant
+        lignes_paiements.append([
+            p.date_paiement.strftime('%d/%m/%Y %H:%M') if p.date_paiement else '—',
+            p.facture.display_numero,
+            getattr(getattr(p, 'cree_par', None), 'nom_complet', '—') or '—',
+            float(p.montant),
+        ])
+    lignes_paiements.append(['', '', 'TOTAL PAIEMENTS', float(total_paiements)])
+
+    feuilles = [
+        {'nom': 'Factures',      'colonnes': colonnes_factures,   'lignes': lignes_factures},
+        {'nom': 'Paiements',     'colonnes': colonnes_paiements,  'lignes': lignes_paiements},
+    ]
+
+    eff_debut, eff_fin = _periode_export(periode)
+    chemin = generer_excel_multi(
+        "Journal de Caisse", feuilles, "caisse",
+        date_debut=eff_debut,
+        date_fin=eff_fin,
+    )
+    return redirect(f"/media/{chemin}")
+
+
+@login_required
+def export_banque_excel(request):
+    societe, err = _check_droit(request)
+    if err:
+        messages.error(request, err)
+        return redirect('facturer:banque_list')
+
+    periode = _get_periode_filtres(request)
+    mode = _mode_actif(societe)
+
+    factures = Facture.objects.filter(
+        societe=societe,
+        mode_paiement='BANQUE',
+        obr_mode_envoye=mode,
+    ).exclude(statut_obr='ANNULE').order_by('-date_facture', '-id')
+    factures = _filtrer_par_periode(factures, 'date_facture', periode)
+
+    colonnes = ['N° Facture', 'Date', 'Client', 'Nom de la banque', 'Compte Bancaire', 'Montant (BIF)']
+    lignes = []
+    total_banque = Decimal('0.000')
+    for f in factures:
+        total_banque += f.total_ttc
+        lignes.append([
+            f.display_numero,
+            f.date_facture.strftime('%d/%m/%Y') if f.date_facture else '—',
+            getattr(f.client, 'nom', '—'),
+            f.nom_banque or '—',
+            f.compte_bancaire or '—',
+            float(f.total_ttc),
+        ])
+    lignes.append(['', '', '', '', 'TOTAL', float(total_banque)])
+
+    eff_debut, eff_fin = _periode_export(periode)
+    chemin = generer_excel(
+        "Journal de Banque", colonnes, lignes, "banque",
+        date_debut=eff_debut,
+        date_fin=eff_fin,
+    )
+    return redirect(f"/media/{chemin}")
+
+
+@login_required
+def export_dette_excel(request):
+    societe, err = _check_droit(request)
+    if err:
+        messages.error(request, err)
+        return redirect('facturer:dette_list')
+
+    periode = _get_periode_filtres(request)
+    mode = _mode_actif(societe)
+
+    factures_credit = Facture.objects.filter(
+        societe=societe,
+        mode_paiement='CREDIT',
+        obr_mode_envoye=mode,
+    ).exclude(statut_obr='ANNULE').order_by('-date_facture', '-id')
+    factures_credit = _filtrer_par_periode(factures_credit, 'date_facture', periode)
+
+    factures_dette = [f for f in factures_credit if f.reste_a_payer > Decimal('0.000')]
+
+    colonnes = ['N° Facture', 'Client', 'Date', 'Total TTC (BIF)', 'Déjà payé (BIF)', 'Reste à payer (BIF)']
+    lignes = []
+    total_ttc = total_paye = total_reste = Decimal('0.000')
+    for f in factures_dette:
+        total_ttc += f.total_ttc
+        total_paye += f.montant_paye
+        total_reste += f.reste_a_payer
+        lignes.append([
+            f.display_numero,
+            getattr(f.client, 'nom', '—'),
+            f.date_facture.strftime('%d/%m/%Y') if f.date_facture else '—',
+            float(f.total_ttc),
+            float(f.montant_paye),
+            float(f.reste_a_payer),
+        ])
+    lignes.append(['', '', 'TOTAUX', float(total_ttc), float(total_paye), float(total_reste)])
+
+    eff_debut, eff_fin = _periode_export(periode)
+    chemin = generer_excel(
+        "Dettes Clients", colonnes, lignes, "dettes",
+        date_debut=eff_debut,
+        date_fin=eff_fin,
+    )
+    return redirect(f"/media/{chemin}")
+
+
+@require_POST
+@login_required
+def payer_dette(request, facture_id):
+    societe, err = _check_droit(request)
+    if err:
+        messages.error(request, err)
+        return redirect('facturer:dette_list')
+
+    facture = get_object_or_404(Facture, pk=facture_id, societe=societe, mode_paiement='CREDIT')
+    
+    montant_str = request.POST.get('montant', '0')
+    mode_paiement = request.POST.get('mode_paiement', 'CAISSE')
+    compte_bancaire = request.POST.get('compte_bancaire', '').strip()
+    nom_banque = request.POST.get('nom_banque', '').strip()
+
+    if mode_paiement == 'BANQUE' and not compte_bancaire:
+        messages.error(request, "Le compte bancaire est obligatoire pour un paiement par banque.")
+        return redirect('facturer:dette_list')
+
+    if mode_paiement == 'BANQUE' and not nom_banque:
+        messages.error(request, "Le nom de la banque est obligatoire pour un paiement par banque.")
+        return redirect('facturer:dette_list')
+
+    try:
+        montant = Decimal(montant_str)
+        if montant <= 0:
+            messages.error(request, "Le montant doit être supérieur à 0.")
+            return redirect('facturer:dette_list')
+        
+        if montant > facture.reste_a_payer:
+            messages.error(request, f"Le montant saisi ({montant}) est supérieur au reste à payer ({facture.reste_a_payer}).")
+            return redirect('facturer:dette_list')
+
+        PaiementFacture.objects.create(
+            facture=facture,
+            montant=montant,
+            mode_paiement=mode_paiement,
+            compte_bancaire=compte_bancaire if mode_paiement == 'BANQUE' else None,
+            nom_banque=nom_banque if mode_paiement == 'BANQUE' else None,
+            cree_par=request.user
+        )
+        messages.success(request, f"Paiement de {montant} enregistré avec succès.")
+    except Exception as e:
+        messages.error(request, f"Erreur lors de l'enregistrement du paiement : {e}")
+
+    return redirect('facturer:dette_list')
