@@ -988,6 +988,16 @@ def package_form(request, pk=None):
     })
 
 
+class PackageSaveError(Exception):
+    """Erreur de validation levée pendant l'enregistrement d'un package.
+    Levée À L'INTÉRIEUR du bloc transaction.atomic() pour que le rollback
+    soit réellement déclenché (un `return` n'annule pas la transaction)."""
+    def __init__(self, message, status=400):
+        self.message = message
+        self.status = status
+        super().__init__(message)
+
+
 @superadmin_required
 @require_POST
 def package_save(request, pk=None):
@@ -1024,9 +1034,9 @@ def package_save(request, pk=None):
                 try:
                     prix_ht = Decimal(str(opt_data.get('prix_ht') or 0))
                 except Exception:
-                    return JsonResponse({'ok': False, 'error': 'Prix HT invalide'}, status=400)
+                    raise PackageSaveError('Prix HT invalide')
                 if prix_ht < 0:
-                    return JsonResponse({'ok': False, 'error': 'Prix HT négatif'}, status=400)
+                    raise PackageSaveError('Prix HT négatif')
 
                 opt_actif = bool(opt_data.get('actif'))
                 opt_id = opt_data.get('id')
@@ -1037,20 +1047,15 @@ def package_save(request, pk=None):
                     # Option particulière de mise à niveau : le prix HT est
                     # recalculé automatiquement (différence cible − référence).
                     if not package_reference_id:
-                        return JsonResponse({
-                            'ok': False,
-                            'error': f"L'option d'upgrade « {libelle} » doit avoir un package inférieur de référence.",
-                        }, status=400)
+                        raise PackageSaveError(
+                            f"L'option d'upgrade « {libelle} » doit avoir un package inférieur de référence."
+                        )
                     if pk and int(package_reference_id) == int(pk):
-                        return JsonResponse({
-                            'ok': False,
-                            'error': f"L'option d'upgrade « {libelle} » ne peut pas référencer le package lui-même.",
-                        }, status=400)
+                        raise PackageSaveError(
+                            f"L'option d'upgrade « {libelle} » ne peut pas référencer le package lui-même."
+                        )
                     if not Package.objects.filter(pk=package_reference_id, societe=societe).exists():
-                        return JsonResponse({
-                            'ok': False,
-                            'error': 'Package inférieur de référence introuvable',
-                        }, status=400)
+                        raise PackageSaveError('Package inférieur de référence introuvable')
 
                 if opt_id:
                     option = PackageOption.objects.filter(pk=opt_id, package=package).first()
@@ -1079,9 +1084,9 @@ def package_save(request, pk=None):
                     try:
                         qte = Decimal(str(line_data.get('quantite') or 1))
                     except Exception:
-                        return JsonResponse({'ok': False, 'error': 'Quantité invalide'}, status=400)
+                        raise PackageSaveError('Quantité invalide')
                     if qte <= 0:
-                        return JsonResponse({'ok': False, 'error': 'Quantité doit être > 0'}, status=400)
+                        raise PackageSaveError('Quantité doit être > 0')
 
                     line_id = line_data.get('id')
                     if line_id:
@@ -1098,6 +1103,8 @@ def package_save(request, pk=None):
                 option.lignes.exclude(pk__in=seen_line_ids).delete()
 
             package.options.exclude(pk__in=seen_option_ids).delete()
+    except PackageSaveError as e:
+        return JsonResponse({'ok': False, 'error': e.message}, status=e.status)
     except Package.DoesNotExist:
         return JsonResponse({'ok': False, 'error': 'Package introuvable'}, status=404)
     except Exception:
