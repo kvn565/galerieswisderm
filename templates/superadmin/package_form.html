@@ -116,7 +116,7 @@ function referenceOptions(selected) {
         // package plus petit). L'option déjà sélectionnée est conservée.
         if (!isSelected && targetPos != null && (p.position == null || p.position <= targetPos)) return;
         const sel = isSelected ? ' selected' : '';
-        html += `<option value="${p.id}"${sel}>${p.nom} (${fmt(Math.round(p.prix))} BIF)</option>`;
+        html += `<option value="${p.id}"${sel}>${p.nom} (${fmt(p.prix)} BIF)</option>`;
     });
     return html;
 }
@@ -198,7 +198,12 @@ function majUpgrade(card) {
 }
 
 function fmt(n) {
-    return new Intl.NumberFormat('fr-FR').format(n);
+    if (n === null || n === undefined) return '0';
+    const num = parseFloat(n);
+    if (isNaN(num)) return '0';
+    // Troncature stricte à 3 décimales (jamais d'arrondi), comme pour les factures.
+    const truncated = Math.floor(num * 1000) / 1000;
+    return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 }).format(truncated);
 }
 
 function produitNom(id) {
@@ -234,7 +239,7 @@ function populateRefCompo(card) {
         const s = String(current) === String(o.id) ? ' selected' : '';
         const contenu = (o.lignes || []).map(l => `${l.quantite} × ${l.designation}`).join(' + ');
         const suffixe = contenu ? ` — ${contenu}` : '';
-        html += `<option value="${o.id}"${s}>${o.libelle}${suffixe} (${fmt(Math.round(o.prix))} BIF)</option>`;
+        html += `<option value="${o.id}"${s}>${o.libelle}${suffixe} (${fmt(o.prix)} BIF)</option>`;
     });
     sel.innerHTML = html;
 }
@@ -251,7 +256,7 @@ function populateCibleCompo(card) {
         const contenu = lireLignesCarte(c).map(l => `${l.qte} × ${produitNom(l.produitId)}`).join(' + ');
         const suffixe = contenu ? ` — ${contenu}` : '';
         const s = String(current) === String(c.dataset.compoKey) ? ' selected' : '';
-        html += `<option value="${c.dataset.compoKey}"${s}>${lib}${suffixe} (${fmt(Math.round(prix))} BIF)</option>`;
+        html += `<option value="${c.dataset.compoKey}"${s}>${lib}${suffixe} (${fmt(prix)} BIF)</option>`;
     });
     sel.innerHTML = html;
 }
@@ -374,7 +379,9 @@ function recomputeOption(card) {
         // (remplie automatiquement par la différence cible − référence, puis
         // modifiable librement par l'utilisateur).
         const diff = lignes;
-        prixHt = Math.max(0, cible - ref);
+        const diffPrix = cible - ref;
+        const invalide = refId && diffPrix <= 0;
+        prixHt = diffPrix;
         if (prixInput) prixInput.value = prixHt;
 
         if (autoPrix) autoPrix.value = refId ? `${fmt(prixHt)} BIF` : '—';
@@ -399,6 +406,7 @@ function recomputeOption(card) {
                     <div><strong>Différence de prix HT :</strong> ${fmt(cible)} − ${fmt(ref)} = <strong>${fmt(prixHt)} BIF</strong></div>
                     <div><strong>Différence de produits :</strong> ${cibleStr} − ${refStr} = <strong>${diffProduits}</strong> → catalogue ${fmt(catalogueDiff)} BIF</div>
                     <div><strong>Réduction :</strong> ${fmt(catalogueDiff)} − ${fmt(prixHt)} = <strong class="text-success">${fmt(reductionUpgrade)} BIF</strong></div>
+                    ${invalide ? '<div class="text-danger fw-semibold mt-1">⚠ Prix d\'upgrade invalide : le prix de la cible doit être supérieur à celui de la référence.</div>' : ''}
                 `;
             }
         }
@@ -422,7 +430,7 @@ function recomputeOption(card) {
             if (l.produitId !== main.produitId) extraValue += (PRIX_PAR_PRODUIT[l.produitId] || 0);
         });
         if (extraValue > 0) {
-            detail = `${fmt(Math.round(prixHt))} − ${fmt(extraValue)} ÷ ${main.qte} = `;
+            detail = `${fmt(prixHt)} − ${fmt(extraValue)} ÷ ${main.qte} = `;
         }
         unitaire = (prixHt - extraValue) / main.qte;
     }
@@ -431,8 +439,8 @@ function recomputeOption(card) {
 
     const champUnitaire = card.querySelector('.opt-unitaire');
     if (champUnitaire) {
-        champUnitaire.value = main && main.qte > 0 ? `${fmt(Math.round(unitaire))} BIF` : '—';
-        champUnitaire.title = main && main.qte > 0 && detail ? detail + `${fmt(Math.round(unitaire))} BIF` : '';
+        champUnitaire.value = main && main.qte > 0 ? `${fmt(unitaire)} BIF` : '—';
+        champUnitaire.title = main && main.qte > 0 && detail ? detail + `${fmt(unitaire)} BIF` : '';
         champUnitaire.style.fontWeight = '600';
     }
     const champ = card.querySelector('.opt-reduction');
@@ -449,7 +457,7 @@ function createLineTemplate(line, optionCard) {
     // Normalise le produit vers le mode courant (par id, sinon par code).
     const produitCourant = line ? resoudreLigne({produitId: line.produit_id, code: line.code, qte: line.quantite}) : null;
     const prodSel = produitCourant ? String(produitCourant.produitId) : '';
-    const qte = (line && line.quantite) ? line.quantite : 1;
+    const qte = (line && line.quantite) ? line.quantite : '';
     row.innerHTML = `
         <div class="col-6 col-md-7">
             <select class="form-select form-select-sm line-produit">${produitOptions(prodSel)}</select>
@@ -645,7 +653,7 @@ document.getElementById('package-form').addEventListener('submit', function (e) 
     container.querySelectorAll('.card').forEach(card => {
         const libelle = card.querySelector('.opt-libelle').value.trim();
         const prixRaw = card.querySelector('.opt-prix').value;
-        const prixHt = prixRaw === '' ? 0 : parseFloat(prixRaw);
+        const prixHt = prixRaw === '' ? NaN : parseFloat(prixRaw);
 
         const estUpgrade = card.querySelector('.opt-upgrade').checked;
         const refId = card.querySelector('.opt-reference')?.value || '';
@@ -663,16 +671,32 @@ document.getElementById('package-form').addEventListener('submit', function (e) 
             }
         }
 
+        if (isNaN(prixHt) || prixHt <= 0) {
+            upgradeValide = false;
+            alert(`L'option « ${libelle || 'sans libellé'} » doit avoir un prix HT supérieur à 0.`);
+            return;
+        }
+
         const lignes = [];
+        let lignesValides = true;
         card.querySelectorAll('.line-row').forEach(row => {
             const produitId = row.querySelector('.line-produit').value;
             const qte = parseFloat(row.querySelector('.line-qte').value);
             if (produitId) {
-                lignes.push({id: row.dataset.lineId || null, produit_id: produitId, quantite: qte || 1});
+                if (!qte || qte <= 0) {
+                    lignesValides = false;
+                    return;
+                }
+                lignes.push({id: row.dataset.lineId || null, produit_id: produitId, quantite: qte});
             }
         });
+        if (!lignesValides) {
+            upgradeValide = false;
+            alert(`L'option « ${libelle || 'sans libellé'} » contient une ligne avec une quantité invalide (vide ou ≤ 0).`);
+            return;
+        }
 
-        if (libelle && prixHt >= 0) {
+        if (libelle) {
             options.push({
                 id: card.dataset.optionId || null,
                 libelle: libelle,

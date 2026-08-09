@@ -519,7 +519,7 @@ def ajax_info_service_devis(request, pk):
 
     return JsonResponse({
         'ok': True,
-        'designation': service.designation or '�?"',
+        'designation': service.designation or '—',
         'prix_ttc': float(service.prix or 0),
         'taux_tva': taux_tva,
     })

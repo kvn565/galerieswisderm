@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Decimal, ROUND_DOWN
 
 from django.db import models
 from django.utils import timezone
@@ -100,10 +100,8 @@ class PackageOption(models.Model):
             return None
         cible = prix_ht_principal(self.package)
         reference = prix_ht_principal(self.package_reference)
-        diff = cible - reference
-        if diff < 0:
-            diff = Decimal('0')
-        return diff.quantize(Decimal('0.001'))
+        # Troncature stricte à 3 décimales (jamais d'arrondi), comme pour les factures.
+        return (cible - reference).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
 
     @property
     def est_disponible_upgrade(self):
@@ -112,15 +110,19 @@ class PackageOption(models.Model):
 
     @property
     def catalogue_total(self):
-        """Total au prix catalogue HT : Σ (quantité × prix_vente du produit)."""
+        """Total au prix catalogue HT : Σ (quantité × prix_vente du produit).
+
+        Chaque terme est tronqué à 3 décimales (jamais d'arrondi), comme le
+        font les factures : (quantité × prix).quantize(0.001, ROUND_DOWN)."""
         total = Decimal('0')
         for ligne in self.lignes.select_related('produit').all():
-            total += (ligne.quantite or Decimal('1')) * (ligne.produit.prix_vente or Decimal('0'))
+            terme = ligne.quantite * ligne.produit.prix_vente
+            total += terme.quantize(Decimal('0.001'), rounding=ROUND_DOWN)
         return total
 
     @property
     def reduction(self):
-        return self.catalogue_total - (self.prix_ht or Decimal('0'))
+        return self.catalogue_total - self.prix_ht
 
 
 class PackageOptionLigne(models.Model):

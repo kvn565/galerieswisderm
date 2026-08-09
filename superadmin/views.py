@@ -6,7 +6,7 @@
 
 import os
 import json
-from decimal import Decimal
+from decimal import Decimal, ROUND_DOWN
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
@@ -1031,12 +1031,16 @@ def package_save(request, pk=None):
                 libelle = (opt_data.get('libelle') or '').strip()
                 if not libelle:
                     continue
+                if opt_data.get('prix_ht') is None or str(opt_data.get('prix_ht')).strip() == '':
+                    raise PackageSaveError(f"L'option « {libelle} » doit avoir un prix HT.")
                 try:
-                    prix_ht = Decimal(str(opt_data.get('prix_ht') or 0))
+                    prix_ht = Decimal(str(opt_data.get('prix_ht')))
                 except Exception:
-                    raise PackageSaveError('Prix HT invalide')
-                if prix_ht < 0:
-                    raise PackageSaveError('Prix HT négatif')
+                    raise PackageSaveError(f"Prix HT invalide pour « {libelle} »")
+                if prix_ht <= 0:
+                    raise PackageSaveError(f"Le prix HT de « {libelle} » doit être supérieur à 0")
+                # Troncature stricte à 3 décimales (jamais d'arrondi), comme pour les factures.
+                prix_ht = prix_ht.quantize(Decimal('0.001'), rounding=ROUND_DOWN)
 
                 opt_actif = bool(opt_data.get('actif'))
                 opt_id = opt_data.get('id')
@@ -1081,12 +1085,16 @@ def package_save(request, pk=None):
                     produit_id = line_data.get('produit_id')
                     if not produit_id:
                         continue
+                    if line_data.get('quantite') is None or str(line_data.get('quantite')).strip() == '':
+                        raise PackageSaveError(f"Quantité manquante pour une ligne de « {libelle} »")
                     try:
-                        qte = Decimal(str(line_data.get('quantite') or 1))
+                        qte = Decimal(str(line_data.get('quantite')))
                     except Exception:
                         raise PackageSaveError('Quantité invalide')
                     if qte <= 0:
                         raise PackageSaveError('Quantité doit être > 0')
+                    # Troncature stricte à 3 décimales (jamais d'arrondi), comme pour les factures.
+                    qte = qte.quantize(Decimal('0.001'), rounding=ROUND_DOWN)
 
                     line_id = line_data.get('id')
                     if line_id:
