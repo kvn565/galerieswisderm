@@ -456,7 +456,11 @@ def annuler_facture_obr(facture, motif: str):
     facture.motif_avoir = f"Annulation : {motif}"
 
     try:
-        if facture.statut_obr == 'ENVOYE':
+        if societe.mode_actif == societe.MODE_HORS_LIGNE:
+            # === CAS 0 : Mode hors ligne → annulation simulée sans appel API ===
+            facture.message_obr = f"Annulée localement (mode hors ligne) - Motif : {motif}"
+            logger.info(f"[SIMULATION] Annulation hors ligne facture {facture.numero} (statut: {facture.statut_obr})")
+        elif facture.statut_obr == 'ENVOYE':
             # === CAS 1 : Facture déjà envoyée → appel API OBR ===
             if not facture.invoice_identifier:
                 raise ValueError("invoice_identifier manquant pour annulation OBR.")
