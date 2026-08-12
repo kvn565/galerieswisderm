@@ -533,8 +533,8 @@ def annuler_facture_obr(facture, motif: str):
                 entree = EntreeStock.objects.create(
                     societe=societe, produit=ligne.produit, facture=facture,
                     type_entree='ER', date_entree=timezone.now().date(),
-                    quantite=ligne.quantite, prix_revient=Decimal('0'),
-                    prix_vente_actuel=ligne.prix_vente_tvac or 0,
+                    quantite=ligne.quantite, prix_revient=ligne.produit.prix_vente or Decimal('0'),
+                    prix_vente_actuel=ligne.produit.prix_vente_tvac or Decimal('0'),
                     numero_ref=f"ANNUL-FN-{facture.numero}",
                     commentaire=f"Restauration stock après annulation facture {facture.numero}",
                     statut_obr='EN_ATTENTE', fournisseur=None,
@@ -549,8 +549,8 @@ def annuler_facture_obr(facture, motif: str):
                         EntreeStock.objects.create(
                             societe=societe, produit=ligne.produit, facture=facture,
                             type_entree='ER', date_entree=timezone.now().date(),
-                            quantite=ligne.quantite, prix_revient=Decimal('0'),
-                            prix_vente_actuel=ligne.prix_vente_tvac or 0,
+                            quantite=ligne.quantite, prix_revient=ligne.produit.prix_vente or Decimal('0'),
+                            prix_vente_actuel=ligne.produit.prix_vente_tvac or Decimal('0'),
                             numero_ref=f"ANNUL-FN-{facture.numero}",
                             commentaire=f"Restauration locale (échec OBR) facture {facture.numero}",
                             statut_obr='ENVOYE', fournisseur=None,
@@ -565,7 +565,7 @@ def annuler_facture_obr(facture, motif: str):
                     continue
                 sortie = SortieStock.objects.create(
                     societe=societe, type_sortie='SN', entree_stock=entree_ref,
-                    quantite=ligne.quantite, prix=ligne.prix_vente_tvac or 0,
+                    quantite=ligne.quantite, prix=ligne.produit.prix_vente_tvac or Decimal('0'),
                     date_sortie=timezone.now().date(), code=f"REV-FA-{facture.numero}",
                     commentaire=f"Révocation retour après annulation avoir {facture.numero}",
                     statut_obr='EN_ATTENTE', facture=facture,
@@ -581,7 +581,7 @@ def annuler_facture_obr(facture, motif: str):
                         if entree_ref2:
                             SortieStock.objects.create(
                                 societe=societe, type_sortie='SN', entree_stock=entree_ref2,
-                                quantite=ligne.quantite, prix=ligne.prix_vente_tvac or 0,
+                                quantite=ligne.quantite, prix=ligne.produit.prix_vente_tvac or Decimal('0'),
                                 date_sortie=timezone.now().date(), code=f"REV-FA-{facture.numero}",
                                 commentaire=f"Révocation locale (échec OBR) avoir {facture.numero}",
                                 statut_obr='ENVOYE', facture=facture,
