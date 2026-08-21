@@ -38,7 +38,7 @@ ITERATIONS = 400000
 # MÊME sur toutes les machines et part avec l'application.
 DEFAULT_PASSWORD = 'jobs_test_1234'
 PACKAGES = [
-    'accounts', 'categories', 'clients', 'devis', 'equipe', 'facturation',
+    'accounts', 'caisse', 'categories', 'clients', 'devis', 'equipe', 'facturation',
     'facturer', 'fournisseurs', 'packages', 'produits', 'rapports',
     'services', 'societe', 'stock', 'superadmin', 'taux',
 ]

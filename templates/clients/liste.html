@@ -42,7 +42,7 @@
                 {# Recherche texte #}
                 <div style="flex:1;min-width:200px;">
                     <input type="text" name="q" value="{{ q }}" class="form-control"
-                           placeholder="Rechercher par nom, NIF, adresse...">
+                           placeholder="Rechercher par nom, identifiant, NIF, adresse...">
                 </div>
 
                 {# Type de client #}
@@ -87,6 +87,7 @@
                     <thead>
                         <tr>
                             <th>Client</th>
+                            <th>Identifiant</th>
                             <th>NIF</th>
                             <th>Type</th>
                             <th>TVA</th>
@@ -116,6 +117,13 @@
                                         {% endif %}
                                     </div>
                                 </div>
+                            </td>
+                            <td>
+                                {% if client.username %}
+                                <span style="font-family:monospace;font-size:0.8rem;color:#5a6a7a;">{{ client.username }}</span>
+                                {% else %}
+                                <span style="color:#ccc;font-style:italic;font-size:0.8rem;">—</span>
+                                {% endif %}
                             </td>
                             <td>
                                 {% if client.nif %}

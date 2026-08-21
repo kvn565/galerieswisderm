@@ -76,6 +76,14 @@ class Client(models.Model):
 
     # ── Champs principaux ────────────────────────────────────────────────
     nom = models.CharField(max_length=150, verbose_name="Nom / Raison sociale du client")
+
+    username = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        verbose_name="Nom d'utilisateur / Identifiant",
+        help_text="Identifiant interne pour retrouver le client. Ne figure jamais sur les factures.",
+    )
     
     nif = models.CharField(
         max_length=50,

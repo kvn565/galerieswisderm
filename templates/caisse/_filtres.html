@@ -1,0 +1,52 @@
+{% comment %}
+  Barre de filtres par période pour les mouvements de caisse.
+  Variables attendues :
+    periode          — dict {date_debut, date_fin, annee}
+    annees           — liste des années disponibles
+    export_url_name  — nom de la vue d'export Excel (dépenses)
+{% endcomment %}
+<div class="card mb-3">
+    <div style="padding:16px 20px;">
+        <form method="get" class="d-flex gap-3 align-items-end flex-wrap">
+
+            <div class="flex-grow-1" style="min-width: 160px;">
+                <label class="form-label small text-muted mb-1">Date début</label>
+                <input type="date" name="date_debut" value="{{ periode.date_debut|default:'' }}" class="form-control">
+            </div>
+
+            <div class="flex-grow-1" style="min-width: 160px;">
+                <label class="form-label small text-muted mb-1">Date fin</label>
+                <input type="date" name="date_fin" value="{{ periode.date_fin|default:'' }}" class="form-control">
+            </div>
+
+            <div style="min-width: 130px;">
+                <label class="form-label small text-muted mb-1">Année</label>
+                <select name="annee" class="form-select">
+                    <option value="">Toutes</option>
+                    {% for a in annees %}
+                    <option value="{{ a }}" {% if periode.annee == a %}selected{% endif %}>{{ a }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-funnel"></i> Filtrer
+                </button>
+
+                {% if periode.date_debut or periode.date_fin or periode.annee %}
+                <button type="button" class="btn btn-outline-secondary"
+                    onclick="window.location.href='{% url 'caisse:mouvements' %}'">
+                    <i class="bi bi-x-lg"></i> Effacer
+                </button>
+                {% endif %}
+
+                <button type="button" class="btn btn-success"
+                    onclick="window.open('{% url export_url_name %}{% if filtre_qs %}?{{ filtre_qs }}{% endif %}', '_blank')">
+                    <i class="bi bi-file-earmark-excel"></i> Exporter dépenses Excel
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>

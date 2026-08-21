@@ -5,15 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Connexion — {{ app_config.app_name }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
-        :root { --bleu:#0f2a4a; --bleu-clair:#1a3f6f; --or:#c9a84c; }
+        :root {
+            --rouge:       #7f1d1d;
+            --rouge-clair: #b91c1c;
+            --rouge-vif:   #dc2626;
+            --rouge-pale:  #f1b3b3;
+        }
         * { box-sizing:border-box; }
         body {
-            font-family:'DM Sans',sans-serif;
-            background:#f0f3f8;
+            font-family:'Inter',sans-serif;
+            background: linear-gradient(135deg, #f0ebea 0%, #faf6f5 100%);
             min-height:100vh;
             display:flex;
             align-items:center;
@@ -23,125 +28,148 @@
 
         .login-wrap {
             display:flex;
-            border-radius:18px;
+            border-radius:22px;
             overflow:hidden;
-            box-shadow:0 16px 60px rgba(15,42,74,0.18);
+            box-shadow:0 24px 70px rgba(127,29,29,0.22);
             width:100%;
-            max-width:900px;
+            max-width:940px;
         }
 
+        /* Logo/nom à droite, formulaire à gauche */
+        .login-left { order: 2; }
+        .login-right { order: 1; }
+
         .login-left {
-            background:linear-gradient(155deg, var(--bleu) 0%, var(--bleu-clair) 100%);
-            width:340px;
+            background:linear-gradient(160deg, #7f1d1d 0%, #a31d1d 60%, #b91c1c 100%);
+            width:380px;
             flex-shrink:0;
             display:flex;
             flex-direction:column;
             align-items:center;
             justify-content:center;
-            padding:48px 32px;
+            padding:52px 38px;
             position:relative;
             overflow:hidden;
         }
+        .login-left::before,
+        .login-left::after {
+            content:'';
+            position:absolute;
+            border-radius:50%;
+            background:rgba(255,255,255,0.06);
+        }
+        .login-left::before { width:340px; height:340px; top:-120px; left:-120px; }
+        .login-left::after  { width:260px; height:260px; bottom:-90px; right:-80px; }
+
         .logo-icon {
-            width:72px; height:72px;
-            background:rgba(201,168,76,0.2);
-            border:2px solid rgba(201,168,76,0.4);
-            border-radius:18px;
+            width:76px; height:76px;
+            background:rgba(255,255,255,0.12);
+            border:1.5px solid rgba(255,255,255,0.35);
+            border-radius:20px;
             display:flex; align-items:center; justify-content:center;
-            font-size:2rem;
-            color:var(--or);
-            margin-bottom:24px;
+            font-size:2.1rem;
+            color:#fff;
+            margin-bottom:26px;
+            backdrop-filter: blur(4px);
         }
         .login-left h2 {
-            font-family:'Playfair Display',serif;
+            font-family:'Outfit',sans-serif;
             color:#fff;
-            font-size:1.4rem;
+            font-size:1.55rem;
+            font-weight:600;
+            letter-spacing:-0.01em;
             text-align:center;
-            margin:0 0 10px;
+            margin:0 0 12px;
         }
         .login-left p {
-            color:rgba(255,255,255,0.45);
-            font-size:0.82rem;
+            color:rgba(255,255,255,0.65);
+            font-size:0.85rem;
             text-align:center;
-            line-height:1.6;
+            line-height:1.7;
             margin:0;
         }
         .login-badge {
-            margin-top:32px;
-            background:rgba(201,168,76,0.15);
-            border:1px solid rgba(201,168,76,0.3);
-            border-radius:10px;
-            padding:12px 16px;
+            margin-top:36px;
+            background:rgba(255,255,255,0.1);
+            border:1px solid rgba(255,255,255,0.22);
+            border-radius:14px;
+            padding:14px 20px;
             text-align:center;
+            width:100%;
         }
         .login-badge span {
             display:block;
-            font-size:0.7rem;
-            color:rgba(255,255,255,0.4);
+            font-size:0.68rem;
+            color:rgba(255,255,255,0.55);
             text-transform:uppercase;
-            letter-spacing:0.1em;
+            letter-spacing:0.12em;
             margin-bottom:4px;
         }
         .login-badge strong {
-            color:var(--or);
-            font-size:0.82rem;
+            color:#fff;
+            font-size:0.85rem;
+            font-weight:500;
         }
 
         .login-right {
             flex:1;
             background:#fff;
-            padding:48px 44px;
+            padding:52px 48px;
             display:flex;
             flex-direction:column;
             justify-content:center;
         }
         .login-right h3 {
-            font-family:'Playfair Display',serif;
-            color:var(--bleu);
-            font-size:1.5rem;
-            margin:0 0 6px;
+            font-family:'Outfit',sans-serif;
+            color:var(--rouge);
+            font-size:1.7rem;
+            font-weight:700;
+            letter-spacing:-0.01em;
+            margin:0 0 8px;
         }
         .login-right .subtitle {
-            color:#8a9aaa;
-            font-size:0.85rem;
-            margin:0 0 32px;
+            color:#8e8e93;
+            font-size:0.88rem;
+            margin:0 0 34px;
         }
 
         .form-label {
-            font-size:0.8rem;
+            font-size:0.78rem;
             font-weight:600;
-            color:#5a6a7a;
+            color:#5a5a62;
             text-transform:uppercase;
             letter-spacing:0.06em;
-            margin-bottom:7px;
+            margin-bottom:8px;
         }
         .form-control {
-            border:1.5px solid #dde3ea;
-            border-radius:10px;
-            padding:12px 16px;
-            font-size:0.9rem;
+            border:1.5px solid #e2e2e6;
+            border-radius:12px;
+            padding:13px 16px;
+            font-size:0.92rem;
+            background:#fafafa;
         }
         .form-control:focus {
-            border-color:var(--or);
-            box-shadow:0 0 0 3px rgba(201,168,76,0.15);
+            border-color:var(--rouge-vif);
+            box-shadow:0 0 0 3px rgba(220,38,38,0.12);
+            background:#fff;
             outline:none;
         }
         .input-icon-wrap { position:relative; }
         .input-icon-wrap .bi {
-            position:absolute; left:14px; top:50%; transform:translateY(-50%);
-            color:#8a9aaa; font-size:0.9rem; pointer-events:none;
+            position:absolute; left:15px; top:50%; transform:translateY(-50%);
+            color:#9a9aa0; font-size:0.95rem; pointer-events:none;
         }
-        .input-icon-wrap .form-control { padding-left:40px; }
+        .input-icon-wrap .form-control { padding-left:44px; }
         .input-icon-wrap .toggle-password {
-            position:absolute; right:14px; left:auto; top:50%; transform:translateY(-50%);
-            color:#8a9aaa; cursor:pointer; font-size:0.9rem;
+            position:absolute; right:15px; left:auto; top:50%; transform:translateY(-50%);
+            color:#9a9aa0; cursor:pointer; font-size:0.95rem;
             pointer-events:auto; z-index:2;
         }
 
         .alert-error {
-            background:#fdecea;
+            background:#fdeaea;
             border:1px solid #f5c6cb;
-            border-radius:10px;
+            border-radius:12px;
             padding:12px 16px;
             font-size:0.84rem;
             color:#b71c1c;
@@ -150,22 +178,26 @@
         }
 
         .btn-login {
-            background:var(--bleu);
+            background:linear-gradient(135deg, var(--rouge) 0%, var(--rouge-clair) 100%);
             border:none;
             color:#fff;
-            border-radius:10px;
-            padding:13px;
-            font-size:0.93rem;
+            border-radius:12px;
+            padding:14px;
+            font-size:0.94rem;
             font-weight:600;
             width:100%;
             cursor:pointer;
-            transition:background 0.2s;
+            transition:transform 0.15s, box-shadow 0.15s, opacity 0.2s;
             display:flex; align-items:center; justify-content:center; gap:8px;
+            box-shadow:0 6px 16px rgba(127,29,29,0.28);
         }
-        .btn-login:hover { background:var(--bleu-clair); }
+        .btn-login:hover { transform:translateY(-1px); box-shadow:0 9px 20px rgba(127,29,29,0.34); }
         .btn-login:disabled {
-            background:#6c757d;
+            background:#b9b9bf;
+            box-shadow:none;
             cursor:not-allowed;
+            transform:none;
+            opacity:0.85;
         }
 
         /* Spinner de vérification */
@@ -180,7 +212,7 @@
         }
         @keyframes spin { to { transform: rotate(360deg); } }
 
-        .form-check-label { font-size:0.83rem; color:#5a6a7a; }
+        .form-check-label { font-size:0.84rem; color:#5a5a62; }
 
         /* Case anti-robot : rendu natif garanti (fonctionne même sans
            Bootstrap/CDN) — la case affiche toujours une coche visible. */
@@ -192,23 +224,24 @@
             cursor: pointer;
             margin: 0 10px 0 0;
             vertical-align: middle;
+            accent-color: var(--rouge-vif);
         }
         #robotContainer .form-check-label { cursor: pointer; user-select: none; }
         #robotContainer { cursor: pointer; }
 
         .setup-link {
-            margin-top:24px;
+            margin-top:26px;
             text-align:center;
             font-size:0.82rem;
-            color:#8a9aaa;
+            color:#9a9aa0;
         }
-        .setup-link a { color:var(--or); text-decoration:none; font-weight:500; }
+        .setup-link a { color:var(--rouge-vif); text-decoration:none; font-weight:500; }
         .setup-link a:hover { text-decoration:underline; }
 
         @media (max-width: 767.98px) {
             .login-wrap { flex-direction: column; }
-            .login-left { width: 100%; padding: 32px 24px; }
-            .login-right { padding: 32px 24px; }
+            .login-left { width: 100%; padding: 40px 26px; }
+            .login-right { padding: 36px 24px; }
         }
     </style>
 </head>
@@ -219,17 +252,12 @@
     <div class="login-left">
         <div class="logo-icon">
             {% if app_config.logo %}
-            <img src="{{ app_config.logo.url }}" alt="Logo" style="max-width:60px;max-height:60px;border-radius:12px;">
+            <img src="{{ app_config.logo.url }}" alt="Logo" style="max-width:60px;max-height:60px;border-radius:14px;">
             {% else %}
             <i class="bi bi-receipt-cutoff"></i>
             {% endif %}
         </div>
         <h2>{{ app_config.app_name }}</h2>
-        <p>Système de gestion intégré conforme aux exigences fiscales du Burundi</p>
-        <div class="login-badge">
-            <span>Conformité</span>
-            <strong>Office Burundais des Recettes</strong>
-        </div>
     </div>
 
     <div class="login-right">
@@ -284,11 +312,11 @@
             </div>
 
             <!-- Protection Anti-Robot -->
-            <div class="mb-4 border p-3 rounded-3 bg-light" id="robotContainer" onclick="toggleRobot(event)">
+            <div class="mb-4 border p-3 rounded-3" style="background:#fbf7f6;border-color:#f0e4e2 !important;" id="robotContainer" onclick="toggleRobot(event)">
                 <div class="form-check">
                     {{ form.not_a_robot }}
-                    <label class="form-check-label fw-medium" for="id_not_a_robot">
-                        ✅ Je ne suis pas un robot
+                    <label class="form-check-label fw-medium" for="id_not_a_robot" style="color:#4a3f3f;">
+                        <span style="color:var(--rouge-vif);">✓</span> Je ne suis pas un robot
                     </label>
                 </div>
                 {% if form.not_a_robot.errors %}

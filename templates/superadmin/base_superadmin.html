@@ -16,19 +16,24 @@
 
     <style>
         :root {
-            --primary:      #0f172a; /* Slate 900 */
-            --primary-light:#1e293b; /* Slate 800 */
-            --accent:       #c9a84c; /* Gold */
-            --accent-light: #e8c97a;
+            --primary:      #7f1d1d; /* Rouge profond */
+            --primary-light:#b91c1c; /* Rouge vif */
+            --accent:       #dc2626; /* Rouge accent */
+            --accent-light: #f1b3b3;
             --success:      #10b981;
             --danger:       #ef4444;
             --warning:      #f59e0b;
             --info:         #3b82f6;
-            --bg-body:      #f8fafc;
+            --bg-body:      #f9f7f7;
             --bg-card:      #ffffff;
-            --text-main:    #334155;
+            --text-main:    #33363f;
             --text-muted:   #64748b;
             --sidebar-width: 260px;
+
+            /* Alias de compatibilité (utilisés dans les autres gabarits) */
+            --bleu:         var(--primary);
+            --or:           var(--accent);
+            --or-clair:     var(--accent-light);
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -45,13 +50,14 @@
             font-family: 'Outfit', sans-serif;
         }
 
-        /* ── SIDEBAR MODERNE ── */
+        /* ── SIDEBAR MODERNE (droite) ── */
         .sidebar {
-            position: fixed; top: 0; left: 0;
+            position: fixed; top: 0; right: 0; left: auto;
             width: var(--sidebar-width); height: 100vh;
-            background: var(--primary);
+            background: linear-gradient(180deg, #7f1d1d 0%, #991b1b 100%);
             display: flex; flex-direction: column;
             z-index: 1050;
+            box-shadow: -4px 0 24px rgba(0,0,0,0.16);
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
@@ -76,14 +82,14 @@
         }
         .logo-badge {
             display: inline-flex; align-items: center; gap: 8px;
-            background: rgba(201,168,76,0.1);
-            border: 1px solid rgba(201,168,76,0.2);
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.22);
             border-radius: 100px;
             padding: 4px 12px;
             margin-bottom: 15px;
         }
         .logo-badge span {
-            color: var(--accent);
+            color: #fff;
             font-size: 0.65rem;
             letter-spacing: 0.15em;
             text-transform: uppercase;
@@ -103,11 +109,19 @@
 
         .sidebar-nav { 
             flex: 1; 
+            min-height: 0;
             padding: 10px 16px; 
-            overflow-y: auto;
-            scrollbar-width: thin;
-            scrollbar-color: rgba(255,255,255,0.1) transparent;
+            overflow-y: scroll;
+            overflow-x: hidden;
+            scrollbar-gutter: stable;
+            scrollbar-width: auto;
+            scrollbar-color: rgba(255,255,255,0.45) rgba(255,255,255,0.10);
+            padding-bottom: 24px;
         }
+        .sidebar-nav::-webkit-scrollbar { width: 10px; }
+        .sidebar-nav::-webkit-scrollbar-track { background: rgba(255,255,255,0.10); border-radius: 8px; }
+        .sidebar-nav::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.45); border-radius: 8px; }
+        .sidebar-nav::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.65); }
 
         .nav-section {
             padding: 20px 12px 8px;
@@ -134,31 +148,33 @@
             background: rgba(255,255,255,0.05);
         }
         .nav-link-item.active {
-            color: #fff;
-            background: var(--accent);
-            box-shadow: 0 4px 12px rgba(201,168,76,0.25);
+            color: var(--primary);
+            background: #fff;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+            font-weight: 600;
         }
         .nav-link-item i { font-size: 1.1rem; }
 
         .sidebar-footer {
             padding: 20px;
-            background: rgba(0,0,0,0.1);
-            border-top: 1px solid rgba(255,255,255,0.05);
+            background: rgba(0,0,0,0.12);
+            border-top: 1px solid rgba(255,255,255,0.06);
         }
         .user-info { display: flex; align-items: center; gap: 12px; }
         .user-avatar {
             width: 40px; height: 40px; border-radius: 12px;
-            background: var(--accent);
+            background: #fff;
             color: var(--primary);
             display: flex; align-items: center; justify-content: center;
             font-weight: 700; font-size: 0.9rem;
         }
         .user-name { color: #fff; font-size: 0.85rem; font-weight: 600; line-height: 1.2; }
-        .user-role { color: var(--accent); font-size: 0.7rem; font-weight: 500; }
+        .user-role { color: rgba(255,255,255,0.6); font-size: 0.7rem; font-weight: 500; }
 
         /* ── TOPBAR GLASSMORPHISM ── */
         .main-content {
-            margin-left: var(--sidebar-width);
+            margin-right: var(--sidebar-width);
+            margin-left: 0;
             min-height: 100vh;
             transition: all 0.3s;
         }
@@ -232,7 +248,7 @@
         .stat-icon.success { background: #ecfdf5; color: #059669; }
         .stat-icon.warning { background: #fffbeb; color: #d97706; }
         .stat-icon.danger  { background: #fef2f2; color: #dc2626; }
-        .stat-icon.accent  { background: rgba(201,168,76,0.1); color: var(--accent); }
+        .stat-icon.accent  { background: rgba(220,38,38,0.1); color: var(--accent); }
 
         .stat-value { font-size: 1.8rem; font-weight: 700; color: var(--primary); }
         .stat-label { font-size: 0.85rem; color: var(--text-muted); font-weight: 500; }
@@ -299,9 +315,9 @@
 
         /* ── RESPONSIVE ── */
         @media (max-width: 991.98px) {
-            .sidebar { transform: translateX(-100%); }
+            .sidebar { transform: translateX(100%); }
             body.sidebar-open .sidebar { transform: translateX(0); }
-            .main-content { margin-left: 0; }
+            .main-content { margin-right: 0; }
             .page-content { padding: 16px; }
             .topbar { padding: 0 14px; flex-wrap: wrap; gap: 8px; height: auto; min-height: 70px; padding-top: 10px; padding-bottom: 10px; }
             .page-header { flex-direction: column; align-items: flex-start; gap: 12px; }

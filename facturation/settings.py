@@ -36,16 +36,22 @@ LOGS_DIR.mkdir(exist_ok=True)
 #  SÉCURITÉ DE BASE
 # ═══════════════════════════════════════════════════════════════
 
-SECRET_KEY = 'django-insecure-ovya$oc&=ta*$40t556#1f2kh$c6ubnjfcfs!$2z=-6a*e-d$+'
-# ⚠️ À CHANGER EN PRODUCTION :
-#    python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+SECRET_KEY = ')g)fllhbq=1oyb4l@=!-9(5xfv4yz_q7&fg#g^p6%im_=v&q2e'
+# Clé aléatoire forte générée le 19/08/2026. Ne pas partager ni versionner sur un dépôt public.
 
-DEBUG = True
-# ⚠️ METTRE À False EN PRODUCTION
+DEBUG = False
+# ⚠️ False en production : active la vérification du certificat SSL OBR (VERIFY_CERT),
+#    HSTS et empêche l'affichage d'informations sensibles sur les erreurs.
 
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '*']
-# '*' autorise l'accès depuis le réseau local (runserver 0.0.0.0:8000).
-# En production : ALLOWED_HOSTS = ['votre-domaine.bi', 'www.votre-domaine.bi']
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
+# Accès LAN autorisé dynamiquement : on ajoute les adresses IP locales de la machine
+# (l'app est servie sur 0.0.0.0 par waitress / runserver — voir demarrer_reseau.bat).
+import socket
+try:
+    _local_ips = socket.gethostbyname_ex(socket.gethostname())[2]
+    ALLOWED_HOSTS += _local_ips
+except Exception:
+    pass
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -83,6 +89,7 @@ INSTALLED_APPS = [
     'devis',
     'equipe',
     'packages',
+    'caisse',
 ]
 
 
@@ -94,6 +101,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'superadmin.middleware.SecurityHeadersMiddleware',   # En-têtes HTTP sécurité
+    'superadmin.middleware.NoCacheMiddleware',           # Rechargement forcé (anti-cache navigateur)
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',

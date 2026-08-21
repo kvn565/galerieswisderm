@@ -243,7 +243,32 @@ class SecurityHeadersMiddleware(MiddlewareMixin):
 
 
 # ═══════════════════════════════════════════════════════════════
-#  4. AUDIT LOG MIDDLEWARE
+#  4. NO-CACHE MIDDLEWARE
+# ═══════════════════════════════════════════════════════════════
+
+class NoCacheMiddleware(MiddlewareMixin):
+    """
+    Force le navigateur à toujours recharger la dernière version des pages
+    (évite l'affichage d'un vieux menu après une mise à jour de l'application).
+
+    Les en-têtes suivants sont ajoutés sur chaque réponse HTML :
+      - Cache-Control : no-store, no-cache, must-revalidate
+      - Pragma        : no-cache
+      - Expires       : 0
+    """
+
+    def process_response(self, request, response):
+        if isinstance(response, HttpResponseForbidden) or hasattr(response, 'content'):
+            content_type = response.get('Content-Type', '') or ''
+            if 'html' in content_type:
+                response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+                response['Pragma']        = 'no-cache'
+                response['Expires']       = '0'
+        return response
+
+
+# ═══════════════════════════════════════════════════════════════
+#  5. AUDIT LOG MIDDLEWARE
 # ═══════════════════════════════════════════════════════════════
 
 class AuditLogMiddleware(MiddlewareMixin):

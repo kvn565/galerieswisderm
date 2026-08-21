@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}{{ titre }} — {{ app_config.app_name }}{% endblock %}
+{% block nav_caisse_mvt %}active{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+
+        {# ── Fil d'ariane ── #}
+        <div style="font-size:0.8rem;color:#8a9aaa;margin-bottom:18px;">
+            <a href="{% url 'caisse:mouvements' %}" style="color:#8a9aaa;text-decoration:none;">
+                <i class="bi bi-cash me-1"></i>Mouvements de caisse
+            </a>
+            <span style="margin:0 6px;">›</span>
+            <span style="color:var(--bleu);">{{ titre }}</span>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span>
+                    <i class="bi bi-box-arrow-in-down me-2" style="color:#198754;"></i>{{ titre }}
+                </span>
+            </div>
+            <div class="card-body p-4">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Date du mouvement</label>
+                            {{ form.date_mouvement }}
+                            {% if form.date_mouvement.errors %}
+                            <div class="text-danger small mt-1">{{ form.date_mouvement.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Montant (BIF)</label>
+                            {{ form.montant }}
+                            {% if form.montant.errors %}
+                            <div class="text-danger small mt-1">{{ form.montant.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Motif / Justification</label>
+                            {{ form.motif }}
+                            {% if form.motif.errors %}
+                            <div class="text-danger small mt-1">{{ form.motif.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div style="display:flex;gap:10px;margin-top:28px;padding-top:20px;border-top:1px solid #f0f2f5;">
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-check-circle me-2"></i>Enregistrer l'entrée
+                        </button>
+                        <a href="{% url 'caisse:mouvements' %}" class="btn btn-outline-secondary">Annuler</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const dateInput = document.getElementById('id_date_mouvement');
+    if (dateInput && !dateInput.value) {
+        dateInput.value = new Date().toISOString().slice(0, 10);
+    }
+});
+</script>
+{% endblock %}

@@ -157,8 +157,9 @@ def liste_clients(request):
     # Filtres
     if q:
         clients = clients.filter(
-            Q(nom__icontains=q) | 
-            Q(nif__icontains=q) | 
+            Q(nom__icontains=q) |
+            Q(username__icontains=q) |
+            Q(nif__icontains=q) |
             Q(adresse__icontains=q)
         )
 

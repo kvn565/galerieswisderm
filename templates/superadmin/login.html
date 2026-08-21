@@ -2,82 +2,87 @@
 {% block title %}Connexion Superadmin — {{ app_config.app_name }}{% endblock %}
 
 {% block content %}
-<div class="login-wrap" style="max-width:960px; margin:40px auto;">
+<div class="login-wrap" style="max-width:960px; margin:40px auto; display:flex; box-shadow:0 24px 70px rgba(127,29,29,0.18); border-radius:18px; overflow:hidden;">
 
-    <!-- Panneau gauche -->
-    <div class="login-left" style="background:linear-gradient(155deg, #0f2a4a 0%, #1a3f6f 100%); width:360px; padding:60px 40px; color:white; border-radius:18px 0 0 18px;">
-        <div style="width:80px;height:80px;background:rgba(201,168,76,0.2);border:3px solid rgba(201,168,76,0.4);border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:2.5rem;color:#c9a84c;margin-bottom:30px;overflow:hidden;">
+    <!-- Panneau marque (droite) -->
+    <div class="login-left" style="order:2; background:linear-gradient(160deg, #7f1d1d 0%, #a31d1d 60%, #b91c1c 100%); width:360px; flex-shrink:0; padding:60px 40px; color:white; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; overflow:hidden;">
+        <div style="position:absolute; width:320px; height:320px; border-radius:50%; background:rgba(255,255,255,0.06); top:-120px; left:-120px; pointer-events:none;"></div>
+        <div style="position:absolute; width:240px; height:240px; border-radius:50%; background:rgba(255,255,255,0.06); bottom:-90px; right:-70px; pointer-events:none;"></div>
+        <div style="width:80px;height:80px;background:rgba(255,255,255,0.12);border:1.5px solid rgba(255,255,255,0.35);border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:2.4rem;color:#fff;margin-bottom:30px;overflow:hidden;">
             {% if app_config.logo %}
-            <img src="{{ app_config.logo.url }}" alt="Logo" style="max-width:100%;max-height:100%;border-radius:14px;">
+            <img src="{{ app_config.logo.url }}" alt="Logo" style="max-width:100%;max-height:100%;border-radius:16px;">
             {% else %}
             <i class="bi bi-shield-lock"></i>
             {% endif %}
         </div>
-        <h2 style="font-family:'Playfair Display',serif; color:white; margin-bottom:12px;">{{ app_config.app_name }}</h2>
-        <p style="opacity:0.85; line-height:1.6;">Accès restreint à l'administration centrale du système Facturation OBR</p>
-        
-        <div style="margin-top:50px; background:rgba(255,255,255,0.1); padding:18px; border-radius:12px; text-align:center;">
-            <small style="display:block; color:rgba(255,255,255,0.6);">{{ app_config.app_name }} v1.0</small>
-            <small style="color:#c9a84c;">Office Burundais des Recettes</small>
-        </div>
+        <h2 style="font-family:'Outfit',sans-serif; color:white; font-weight:600; font-size:1.55rem; margin-bottom:12px; text-align:center;">{{ app_config.app_name }}</h2>
+        <p style="opacity:0.75; line-height:1.6; text-align:center; margin:0;">Accès restreint à l'administration centrale du système.</p>
     </div>
 
-    <!-- Panneau droit -->
-    <div style="flex:1; background:#fff; padding:50px 45px; border-radius:0 18px 18px 0;">
-        <h3 style="font-family:'Playfair Display',serif; color:#0f2a4a; margin-bottom:8px;">Connexion</h3>
-        <p style="color:#8a9aaa; margin-bottom:30px;">Entrez vos identifiants superadmin</p>
+    <!-- Panneau formulaire (gauche) -->
+    <div style="order:1; flex:1; background:#fff; padding:50px 45px; display:flex; flex-direction:column; justify-content:center;">
+        <h3 style="font-family:'Outfit',sans-serif; color:#7f1d1d; font-weight:700; font-size:1.7rem; margin-bottom:8px;">Connexion</h3>
+        <p style="color:#8e8e93; margin-bottom:30px;">Entrez vos identifiants superadmin</p>
 
         {% if form.non_field_errors %}
-        <div class="alert alert-danger">
+        <div class="alert alert-danger" style="border:none; border-radius:12px; background:#fdeaea; color:#b71c1c; font-size:0.85rem;">
             <i class="bi bi-x-circle-fill me-2"></i>
             {{ form.non_field_errors.0 }}
         </div>
         {% endif %}
 
-        <form method="post" action="{% url 'admin:login' %}">
+        <form method="post" action="{% url 'superadmin:login' %}">
             {% csrf_token %}
 
             <div class="mb-4">
-                <label class="form-label">Nom d'utilisateur</label>
-                <div class="input-icon-wrap position-relative">
-                    <i class="bi bi-person position-absolute" style="left:16px;top:50%;transform:translateY(-50%);color:#8a9aaa;"></i>
+                <label class="form-label" style="font-size:0.78rem; font-weight:600; color:#5a5a62; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:8px;">Nom d'utilisateur</label>
+                <div class="position-relative">
+                    <i class="bi bi-person position-absolute" style="left:15px;top:50%;transform:translateY(-50%);color:#9a9aa0;"></i>
                     {{ form.username }}
                 </div>
             </div>
 
             <div class="mb-4 position-relative">
-                <label class="form-label">Mot de passe</label>
-                <div class="input-icon-wrap position-relative">
-                    <i class="bi bi-lock position-absolute" style="left:16px;top:50%;transform:translateY(-50%);color:#8a9aaa;"></i>
+                <label class="form-label" style="font-size:0.78rem; font-weight:600; color:#5a5a62; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:8px;">Mot de passe</label>
+                <div class="position-relative">
+                    <i class="bi bi-lock position-absolute" style="left:15px;top:50%;transform:translateY(-50%);color:#9a9aa0;"></i>
                     {{ form.password }}
-                    <i class="bi bi-eye toggle-password position-absolute" id="togglePwd" onclick="togglePassword()" style="right:16px;top:50%;transform:translateY(-50%);cursor:pointer;color:#8a9aaa;"></i>
+                    <i class="bi bi-eye toggle-password position-absolute" id="togglePwd" onclick="togglePassword()" style="right:16px;top:50%;transform:translateY(-50%);cursor:pointer;color:#9a9aa0;"></i>
                 </div>
             </div>
 
-            <button type="submit" class="btn btn-primary w-100 py-3" style="background:#0f2a4a; border:none; font-weight:600;">
+            <button type="submit" class="btn btn-primary w-100 py-3" style="background:linear-gradient(135deg, #7f1d1d 0%, #b91c1c 100%); border:none; font-weight:600; border-radius:12px; box-shadow:0 6px 16px rgba(127,29,29,0.28);">
                 <i class="bi bi-box-arrow-in-right me-2"></i> Se connecter
             </button>
 
             <input type="hidden" name="next" value="{{ next }}">
         </form>
 
-        <div style="text-align:center; margin-top:30px; font-size:0.85rem; color:#8a9aaa;">
+        <div style="text-align:center; margin-top:30px; font-size:0.85rem; color:#9a9aa0;">
             Vous n'êtes pas superadmin ? 
-            <a href="{% url 'accounts:login' %}" style="color:#c9a84c;">Aller à la connexion standard</a>
+            <a href="{% url 'accounts:login' %}" style="color:#dc2626; font-weight:500; text-decoration:none;">Aller à la connexion standard</a>
         </div>
     </div>
 </div>
-{% endblock %}
 
-{% block extra_css %}
 <style>
+    .login-right .form-control {
+        border:1.5px solid #e2e2e6;
+        border-radius:12px;
+        padding:13px 16px;
+        padding-left:44px;
+        font-size:0.92rem;
+        background:#fafafa;
+    }
+    .form-control:focus {
+        border-color:#dc2626 !important;
+        box-shadow:0 0 0 3px rgba(220,38,38,0.12) !important;
+        background:#fff;
+        outline:none;
+    }
     @media (max-width: 767.98px) {
-        .login-wrap { margin: 16px auto !important; }
-        .login-left {
-            width: 100% !important;
-            border-radius: 18px 18px 0 0 !important;
-            padding: 40px 24px !important;
-        }
+        .login-wrap { flex-direction: column; margin: 16px auto !important; }
+        .login-left { width: 100% !important; padding: 40px 24px !important; border-radius: 18px 18px 0 0 !important; }
     }
 </style>
 {% endblock %}

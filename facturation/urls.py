@@ -26,6 +26,7 @@ urlpatterns = [
     path('devis/', include('devis.urls', namespace='devis')),
     path('facturer/', include('facturer.urls', namespace='facturer')),
     path('rapports/', include('rapports.urls', namespace='rapports')),
+    path('caisse/', include('caisse.urls', namespace='caisse')),
 
     # Page d'accueil → redirection directe vers l'authentification
     path('', RedirectView.as_view(pattern_name='accounts:login', permanent=False), name='index'),

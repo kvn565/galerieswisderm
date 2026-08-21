@@ -55,9 +55,10 @@ class ClientForm(forms.ModelForm):
     """
     class Meta:
         model = Client
-        fields = ['nom', 'nif', 'type_client', 'adresse', 'telephone', 'email', 'assujeti_tva']
+        fields = ['nom', 'username', 'nif', 'type_client', 'adresse', 'telephone', 'email', 'assujeti_tva']
         labels = {
             'nom': 'Nom / Raison sociale du client',
+            'username': "Nom d'utilisateur / Identifiant",
             'nif': 'NIF',
             'type_client': 'Type de client',
             'adresse': 'Adresse complète',
@@ -69,6 +70,10 @@ class ClientForm(forms.ModelForm):
             'nom': forms.TextInput(attrs={
                 'class': 'form-control',
                 'placeholder': 'Ex : Jean Dupont ou SODECO SA',
+            }),
+            'username': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Ex : dupontj ou ARC-001',
             }),
             'nif': forms.TextInput(attrs={
                 'class': 'form-control',
@@ -101,6 +106,7 @@ class ClientForm(forms.ModelForm):
 
         # Rendre certains champs optionnels
         self.fields['nif'].required = False
+        self.fields['username'].required = False
         self.fields['adresse'].required = False
         self.fields['type_client'].required = False
 

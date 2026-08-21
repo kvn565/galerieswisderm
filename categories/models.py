@@ -38,6 +38,12 @@ class Categorie(models.Model):
 
     @property
     def nb_produits(self):
+        # Ne compte que les produits du même mode OBR que la catégorie :
+        # chaque produit de base existe en 3 modes (HORS_LIGNE / TEST /
+        # PRODUCTION), sinon le compteur afficherait 3× le nombre réel.
+        mode = self.obr_mode_envoye or getattr(getattr(self, 'societe', None), 'mode_actif', None)
+        if mode:
+            return self.produits.filter(obr_mode_envoye=mode).count()
         return self.produits.count()
 
     def save(self, *args, **kwargs):

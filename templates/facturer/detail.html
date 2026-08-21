@@ -61,12 +61,14 @@
                         </div>
 
                         <div class="d-flex flex-wrap gap-2 justify-content-md-end mt-3">
+                            {% if facture.statut_obr == 'ENVOYE' %}
                             <a href="{% url 'facturer:generer_pdf' facture.pk %}" target="_blank" class="btn btn-sm btn-outline-secondary">
                                 <i class="bi bi-file-earmark-pdf me-1"></i>A4 (PDF)
                             </a>
                             <a href="{% url 'facturer:generer_pos_pdf' facture.pk %}" target="_blank" class="btn btn-sm btn-outline-info">
                                 <i class="bi bi-receipt me-1"></i>POS (Ticket)
                             </a>
+                            {% endif %}
 
                             {% if facture.statut_obr == 'EN_ATTENTE' %}
                                 <button id="btn-envoyer-obr" class="btn btn-sm btn-primary">

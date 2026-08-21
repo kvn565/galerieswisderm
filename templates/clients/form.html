@@ -30,7 +30,7 @@
                 <div class="row g-3">
 
                     {# ── Nom ── #}
-                    <div class="col-12">
+                    <div class="col-md-8">
                         <label class="form-label">
                             Nom du client <span style="color:#e74c3c;">*</span>
                         </label>
@@ -40,6 +40,23 @@
                                 <i class="bi bi-exclamation-circle me-1"></i>{{ form.nom.errors.0 }}
                             </div>
                         {% endif %}
+                    </div>
+
+                    {# ── Nom d'utilisateur / Identifiant ── #}
+                    <div class="col-md-4">
+                        <label class="form-label">
+                            Nom d'utilisateur / Identifiant
+                            <span style="color:#aab;font-weight:400;">(optionnel)</span>
+                        </label>
+                        {{ form.username }}
+                        {% if form.username.errors %}
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>{{ form.username.errors.0 }}
+                            </div>
+                        {% endif %}
+                        <div style="font-size:0.72rem;color:#aab;margin-top:4px;">
+                            <i class="bi bi-info-circle me-1"></i>Identifiant interne — jamais affiché sur la facture.
+                        </div>
                     </div>
 
                     {# ── NIF + VÉRIFICATION OBR ── #}

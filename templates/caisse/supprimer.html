@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Supprimer un mouvement — {{ app_config.app_name }}{% endblock %}
+{% block nav_caisse_mvt %}active{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-exclamation-triangle me-2" style="color:#dc3545;"></i>
+                Confirmer la suppression
+            </div>
+            <div class="card-body p-4 text-center">
+                <i class="bi bi-trash fs-1 d-block mb-3" style="color:#dc3545;opacity:0.6;"></i>
+                <p class="mb-1">
+                    Voulez-vous vraiment supprimer ce mouvement ?
+                </p>
+                <p class="text-muted small mb-4">
+                    {% if mvt.type_mouvement == 'ENTREE' %}
+                    <strong>Entrée</strong> de {{ mvt.montant }} BIF
+                    {% else %}
+                    <strong>Sortie</strong> de {{ mvt.montant }} BIF
+                    {% endif %}
+                    le {{ mvt.date_mouvement|date:"d/m/Y" }} — {{ mvt.motif|default:"sans motif" }}
+                </p>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-check-circle me-2"></i>Oui, supprimer
+                    </button>
+                    <a href="{% url 'caisse:mouvements' %}" class="btn btn-outline-secondary">Annuler</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

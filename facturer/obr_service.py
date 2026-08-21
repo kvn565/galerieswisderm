@@ -179,6 +179,63 @@ def build_invoice_payload(facture):
     return payload
 
 
+# ─── AFFICHAGE CONSOLE DES ÉLÉMENTS ENVOYÉS ─────────────────────────────────
+def afficher_elements_envoyes(facture, payload):
+    """Affiche dans la console (CMD) les éléments envoyés à l'OBR pour la facture.
+    Affichage uniquement : aucune modification de la logique ni du payload."""
+    sep  = "=" * 66
+    line = "-" * 66
+    total_ht  = Decimal('0')
+    total_tva = Decimal('0')
+    total_ttc = Decimal('0')
+
+    print(sep, flush=True)
+    print("  ENVOI OBR — ELEMENTS DE LA FACTURE ELECTRONIQUE", flush=True)
+    print(sep, flush=True)
+    print(f"  N° facture    : {payload.get('invoice_number', '')}", flush=True)
+    print(f"  Identifiant   : {payload.get('invoice_identifier', '')}", flush=True)
+    print(f"  Type          : {payload.get('invoice_type', '')}", flush=True)
+    print(f"  Date/heure    : {payload.get('invoice_date', '')}", flush=True)
+    print(f"  Mode paiement : {payload.get('payment_type', '')}", flush=True)
+    print(f"  Devise        : {payload.get('invoice_currency', '')}", flush=True)
+    print(line, flush=True)
+    print("  SOCIETE", flush=True)
+    print(line, flush=True)
+    print(f"  Nom           : {payload.get('tp_name', '')}", flush=True)
+    print(f"  NIF           : {payload.get('tp_TIN', '')}", flush=True)
+    print(f"  Téléphone     : {payload.get('tp_phone_number', '')}", flush=True)
+    print(f"  Centre fiscal : {payload.get('tp_fiscal_center', '')}", flush=True)
+    print(f"  Adresse       : {payload.get('tp_address_province', '')} / "
+          f"{payload.get('tp_address_commune', '')}", flush=True)
+    print(line, flush=True)
+    print("  CLIENT", flush=True)
+    print(line, flush=True)
+    print(f"  Nom           : {payload.get('customer_name', '')}", flush=True)
+    print(f"  NIF           : {payload.get('customer_TIN', '')}", flush=True)
+    print(f"  Adresse       : {payload.get('customer_address', '')}", flush=True)
+    print(line, flush=True)
+    print("  LIGNES", flush=True)
+    print(line, flush=True)
+    for ligne in payload.get('invoice_items', []):
+        designation = str(ligne.get('item_designation', ''))
+        if len(designation) > 40:
+            designation = designation[:40] + '...'
+        print(f"    - {designation}", flush=True)
+        print(f"      Qté : {ligne.get('item_quantity', '')} | PU HT : {ligne.get('item_price', '')} | "
+              f"HT : {ligne.get('item_price_nvat', '')} | TVA : {ligne.get('vat', '')} | "
+              f"TTC : {ligne.get('item_price_wvat', '')}", flush=True)
+        try:
+            total_ht  += Decimal(str(ligne.get('item_price_nvat') or 0))
+            total_tva += Decimal(str(ligne.get('vat') or 0))
+            total_ttc += Decimal(str(ligne.get('item_price_wvat') or 0))
+        except Exception:
+            continue
+    print(line, flush=True)
+    print(f"  TOTAL       HT : {total_ht}   TVA : {total_tva}   TTC : {total_ttc}", flush=True)
+    print(sep, flush=True)
+    print("", flush=True)
+
+
 def _simuler_envoi_local(facture):
     """Simule l'envoi OBR en mode HORS_LIGNE - met à jour la facture localement sans appel API."""
     from django.utils import timezone
@@ -191,6 +248,11 @@ def _simuler_envoi_local(facture):
     facture.generate_invoice_identifier()
     facture.save(update_fields=['invoice_identifier'])
     facture.refresh_from_db()
+
+    # Afficher les éléments qui seraient envoyés (mode simulation)
+    payload = build_invoice_payload(facture)
+    afficher_elements_envoyes(facture, payload)
+    print("[OBR] Mode HORS_LIGNE : envoi simule localement (aucun appel API).", flush=True)
     
     # Simuler une réponse OBR réussie
     facture.statut_obr = "ENVOYE"
@@ -258,6 +320,8 @@ def envoyer_facture_obr(facture):
         facture.refresh_from_db()
 
         payload = build_invoice_payload(facture)
+
+        afficher_elements_envoyes(facture, payload)
 
         logger.info(f"[OBR] Début envoi facture {facture.numero} | Type: {facture.type_facture}")
 
@@ -332,6 +396,9 @@ def envoyer_facture_obr(facture):
                         except Exception as stock_err:
                             logger.warning(f"Facture envoyée mais erreur synchro stock: {stock_err}", exc_info=True)
 
+                        print(f"[OBR] Envoi réussi — N° d'enregistrement : "
+                              f"{facture.obr_registered_number or '-'}", flush=True)
+
                         return {'success': True, 'message': data.get("msg", "Facture envoyée avec succès")}
 
                 # Gestion erreur
@@ -350,6 +417,7 @@ def envoyer_facture_obr(facture):
 
         pending.statut = "FAILED"
         pending.save()
+        print(f"[OBR] Échec après {MAX_RETRIES} tentatives : {pending.message}", flush=True)
         return {'success': False, 'message': f"Échec après {MAX_RETRIES} tentatives"}
 
     except Exception as e:
